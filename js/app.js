@@ -4,7 +4,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '2.0.3';
+  const APP_VERSION = '2.0.4';
   const APP_PKG_ID = 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = '/api/webos/version';
   const TV_DOWNLOAD_URL = 'https://phim.maniakov.bond/download/webos';
@@ -1955,8 +1955,13 @@
       window.removeEventListener('mouseup', finishTvScrub);
       saveProgress(true);
       if (hls) { hls.destroy(); hls = null; }
+      video.onerror = null;
+      video.onpause = null;
+      video.ontimeupdate = null;
+      video.onloadedmetadata = null;
       video.pause();
       video.removeAttribute('src');
+      video.load();
       root.innerHTML = '';
       state.player = null;
       if (state.detailSlug) render();
@@ -2202,6 +2207,10 @@
       evaluateSkipMarkers(false);
     };
 
+    const lblCur = document.getElementById('lblCurTime');
+    const lblDur = document.getElementById('lblDurTime');
+    const fill = document.getElementById('scrubFill');
+    const buf = document.getElementById('scrubBuf');
     video.ontimeupdate = () => {
       const t = video.currentTime || 0;
       const dur = video.duration || 0;
@@ -2210,15 +2219,14 @@
         return;
       }
       tvScrubCommitUntil = 0;
-      const lblCur = document.getElementById('lblCurTime');
-      const lblDur = document.getElementById('lblDurTime');
-      const fill = document.getElementById('scrubFill');
-      const buf = document.getElementById('scrubBuf');
-      if (lblCur) lblCur.textContent = formatTime(t);
-      if (lblDur) lblDur.textContent = formatTime(dur);
+      const currentLabel = formatTime(t);
+      const durationLabel = formatTime(dur);
+      if (lblCur && lblCur.textContent !== currentLabel) lblCur.textContent = currentLabel;
+      if (lblDur && lblDur.textContent !== durationLabel) lblDur.textContent = durationLabel;
       if (fill && dur > 0) fill.style.width = Math.min(100, (t / dur) * 100) + '%';
-      if (buf && dur > 0 && video.buffered && video.buffered.length > 0) {
-        const endBuf = video.buffered.end(video.buffered.length - 1);
+      if (buf && dur > 0) {
+        const buffered = video.buffered;
+        const endBuf = buffered.length ? buffered.end(buffered.length - 1) : 0;
         buf.style.width = Math.min(100, (endBuf / dur) * 100) + '%';
       }
 
@@ -3147,6 +3155,7 @@
 
   // Auto-rotate hero banner in-place every 8s when on Discover home and near top
   setInterval(() => {
+    if (document.hidden) return;
     const mc = document.getElementById('mainContent');
     if (mc && mc.scrollTop < 220 && state.tab === 'discover' && state.category === 'all' && !state.detailSlug && !state.player && !document.getElementById('modalRoot').innerHTML) {
       const len = Math.min(6, state.heroMovies.filter((m) => !isBlocked(m.slug)).length);
