@@ -4,7 +4,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.0.3';
   const APP_PKG_ID = 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = '/api/webos/version';
   const TV_DOWNLOAD_URL = 'https://phim.maniakov.bond/download/webos';
@@ -1436,10 +1436,34 @@ async function confirmSecretMode() {
   const secretPreference = 'maniflix_secret_mode';
   let secretEnabled = localStorage.getItem(secretPreference) === '1';
   let secretItems = null;
+  let secretSettingsOpens = 0;
+  let secretGenreQuery = '';
+  let secretGenreItems = [];
+  let secretGenreRequest = 0;
+  let secretGenreMessage = '';
+
+  async function searchSecretGenres(query) {
+    const request = ++secretGenreRequest;
+    secretGenreQuery = query;
+    secretGenreMessage = 'Đang tải thể loại…';
+    render();
+    try {
+      const data = await api('/api/secret/filters?kind=genre&q=' + encodeURIComponent(query));
+      if (request !== secretGenreRequest || !secretEnabled || state.tab !== 'secret') return;
+      secretGenreItems = data.items || [];
+      secretGenreMessage = secretGenreItems.length ? '' : 'Không tìm thấy thể loại.';
+    } catch (e) {
+      if (request !== secretGenreRequest || !secretEnabled || state.tab !== 'secret') return;
+      secretGenreMessage = 'Không tải được. Hãy thử lại.';
+    }
+    render();
+    document.querySelector('[data-secret-genre]')?.focus();
+  }
   let secretRequest = 0;
   let secretPage = 1;
   let secretTotalPages = 1;
   let secretError = false;
+  let secretFilter = "";
 
   function visibleLibraryItem(item) {
     return secretEnabled || !(item.isSecret || /^bm-[a-z0-9]/i.test(String(item.slug || '')));
@@ -1454,8 +1478,13 @@ async function confirmSecretMode() {
     const content = secretItems.length
       ? '<div class="movie-grid">' + secretItems.map(item => movieCardHtml(item, 'secret')).join('') + '</div>'
       : '<div class="glass-box">Chưa có nội dung.</div>';
-    if (secretTotalPages < 2) return content;
-    return content + '<div class="seg-tabs">' +
+    const filters = '<form id="secretGenreForm"><input class="tv-focus" aria-label="Tìm thể loại" name="query" value="' + esc(secretGenreQuery) +
+      '" placeholder="Tìm thể loại"><button class="seg-btn tv-focus" type="submit">Tìm thể loại</button></form>' +
+      '<div class="seg-tabs"><button class="seg-btn tv-focus" data-secret-genre="">Tất cả</button>' +
+      secretGenreItems.map(tag => '<button class="seg-btn tv-focus" data-secret-genre="' + esc(tag.slug) + '">' + esc(tag.label) + '</button>').join('') +
+      '</div><p role="status">' + esc(secretGenreMessage) + '</p>';
+    if (secretTotalPages < 2) return filters + content;
+    return filters + content + '<div class="seg-tabs">' +
       (secretPage > 1 ? pageButton(secretPage - 1, 'Trang trước') : '') +
       '<span>Trang ' + secretPage + ' / ' + secretTotalPages + '</span>' +
       (secretPage < secretTotalPages ? pageButton(secretPage + 1, 'Trang sau') : '') + '</div>';
@@ -1469,7 +1498,7 @@ async function confirmSecretMode() {
     secretItems = null;
     render();
     try {
-      const data = await api('/api/secret/movies?page=' + page);
+      const data = await api('/api/secret/movies?filters=0&page=' + page + (secretFilter ? '&genre=' + encodeURIComponent(secretFilter) : ''));
       if (request !== secretRequest || !secretEnabled) return;
       if (!data || !Array.isArray(data.items)) throw new Error('Invalid catalogue response');
       secretItems = data.items;
@@ -2567,10 +2596,22 @@ async function confirmSecretMode() {
   }
 
   function bindDynamicEvents() {
+    const genreForm = document.getElementById('secretGenreForm');
+    if (genreForm) genreForm.onsubmit = event => {
+      event.preventDefault();
+      searchSecretGenres(genreForm.elements.query.value.trim());
+    };
+    document.querySelectorAll('[data-secret-genre]').forEach(button => {
+      button.onclick = () => {
+        secretFilter = button.dataset.secretGenre;
+        loadSecretCatalog();
+      };
+    });
     document.querySelectorAll('[data-secret-page]').forEach(button => {
       button.onclick = () => loadSecretCatalog(Number(button.dataset.secretPage));
     });
     const secretToggle = document.getElementById('btnSecretMode');
+    if (secretToggle) secretToggle.style.display = secretSettingsOpens >= 5 ? '' : 'none';
     if (secretToggle) secretToggle.onclick = async () => {
       if (!secretEnabled && !await confirmSecretMode()) return;
       secretEnabled = !secretEnabled;
@@ -2811,6 +2852,7 @@ async function confirmSecretMode() {
     if (state.player) state.player.close();
     const modal = document.getElementById('modalRoot');
     if (modal) modal.innerHTML = '';
+    if (tab === 'settings' && state.tab !== 'settings') secretSettingsOpens++;
     state.tab = tab;
     state.detailSlug = null;
     state.detailStack = [];
