@@ -4,7 +4,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '2.0.4';
+  const APP_VERSION = '2.0.5';
   const APP_PKG_ID = 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = '/api/webos/version';
   const TV_DOWNLOAD_URL = 'https://phim.maniakov.bond/download/webos';
