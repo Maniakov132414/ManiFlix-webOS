@@ -4,7 +4,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '2.0.5';
+  const APP_VERSION = '2.0.6';
   const APP_PKG_ID = 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = '/api/webos/version';
   const TV_DOWNLOAD_URL = 'https://phim.maniakov.bond/download/webos';
@@ -1401,6 +1401,38 @@
     }
   }
 
+async function confirmSecretMode() {
+    const steps = [
+        ['Mở tab Bí mật?', 'Tab này có nội dung dành cho người trưởng thành.', 'Tiếp tục'],
+        ['Bạn muốn thấy tab này trên thiết bị?', 'Khi bật, các phim đã xem từ tab này có thể xuất hiện trong Tiếp tục xem.', 'Mình hiểu'],
+        ['Sẵn sàng mở tab?', 'Bạn có thể ẩn tab bất cứ lúc nào trong Cài đặt.', 'Bật Bí mật']
+    ];
+    const previous = document.activeElement;
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-labelledby', 'secretConfirmTitle');
+    dialog.style.cssText = 'box-sizing:border-box;width:min(440px,calc(100% - 32px));padding:24px;border:1px solid #475569;border-radius:18px;background:#172033;color:#f1f5f9;box-shadow:0 20px 80px #000b;font:inherit';
+    dialog.innerHTML = '<form method="dialog"><h2 id="secretConfirmTitle" style="margin:0 0 12px"></h2><p style="line-height:1.5"></p><div style="display:flex;gap:12px;justify-content:flex-end;margin-top:22px"><button value="cancel" autofocus style="padding:10px;border-radius:9px">Hủy</button><button value="accept" style="padding:10px;border-radius:9px;background:#bfdbfe;color:#172033"></button></div></form>';
+    document.body.append(dialog);
+    try {
+        for (const [title, message, action] of steps) {
+            dialog.querySelector('h2').textContent = title;
+            dialog.querySelector('p').textContent = message;
+            dialog.querySelector('[value=accept]').textContent = action;
+            dialog.returnValue = '';
+            const accepted = await new Promise(resolve => {
+                dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept'), { once: true });
+                dialog.showModal();
+                dialog.querySelector('[value=cancel]').focus();
+            });
+            if (!accepted) return false;
+        }
+        return true;
+    } finally {
+        dialog.remove();
+        if (previous?.isConnected) previous.focus();
+    }
+}
+
   const secretPreference = 'maniflix_secret_mode';
   let secretEnabled = localStorage.getItem(secretPreference) === '1';
   let secretItems = null;
@@ -2539,7 +2571,8 @@
       button.onclick = () => loadSecretCatalog(Number(button.dataset.secretPage));
     });
     const secretToggle = document.getElementById('btnSecretMode');
-    if (secretToggle) secretToggle.onclick = () => {
+    if (secretToggle) secretToggle.onclick = async () => {
+      if (!secretEnabled && !await confirmSecretMode()) return;
       secretEnabled = !secretEnabled;
       localStorage.setItem(secretPreference, secretEnabled ? '1' : '0');
       secretRequest++;
