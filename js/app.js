@@ -29,7 +29,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.2.1';
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -168,6 +168,57 @@
     }
   }
 
+  const TV_SUB_COLORS = ['#ffffff', '#f8fafc', '#fef08a', '#ffe066', '#fbbf24', '#fb923c', '#f87171', '#fda4af', '#f472b6', '#e879f9', '#c084fc', '#a78bfa', '#7dd3fc', '#60a5fa', '#34d399', '#a3e635', '#cbd5e1', '#94a3b8'];
+  const TV_SUB_COLOR_LABELS = {
+    '#ffffff': 'Trắng', '#f8fafc': 'Trắng ngà', '#fef08a': 'Vàng nhạt', '#ffe066': 'Vàng rạp',
+    '#fbbf24': 'Vàng hổ phách', '#fb923c': 'Cam dịu', '#f87171': 'Đỏ san hô', '#fda4af': 'Hồng phấn',
+    '#f472b6': 'Hồng rực', '#e879f9': 'Tím hồng', '#c084fc': 'Tím lavender', '#a78bfa': 'Tím nhạt',
+    '#7dd3fc': 'Cyan', '#60a5fa': 'Xanh dương', '#34d399': 'Xanh ngọc', '#a3e635': 'Xanh chanh',
+    '#cbd5e1': 'Xám sáng', '#94a3b8': 'Xám dịu'
+  };
+  const TV_SUB_FONTS = ['', 'Be Vietnam Pro', 'Inter', 'Roboto', 'Noto Serif', 'Montserrat', 'Nunito', 'JetBrains Mono'];
+  const loadedTvSubFonts = new Set();
+
+  function ensureTvSubFontLoaded(family) {
+    const cleanFam = String(family || '').replace(/["';{}]/g, '').trim();
+    if (!cleanFam || loadedTvSubFonts.has(cleanFam)) return;
+    if (TV_SUB_FONTS.indexOf(cleanFam) === -1) return;
+    loadedTvSubFonts.add(cleanFam);
+    const gfUrl = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(cleanFam).replace(/%20/g, '+') + ':wght@400;700&display=swap';
+    const proxyUrl = (API_BASE || 'https://phim.maniakov.bond') + '/api/font-proxy?mode=web&url=' + encodeURIComponent(gfUrl);
+    const req = (typeof fetch === 'function')
+      ? fetch(proxyUrl).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      : api(proxyUrl);
+    req.then((j) => {
+      if (j && j.ok && j.kind === 'css' && j.css) {
+        if (!document.querySelector('style[data-mf-tv-font="' + cleanFam + '"]')) {
+          const st = document.createElement('style');
+          st.setAttribute('data-mf-tv-font', cleanFam);
+          st.textContent = j.css;
+          document.head.appendChild(st);
+        }
+      } else {
+        loadedTvSubFonts.delete(cleanFam);
+      }
+    }).catch(() => {
+      loadedTvSubFonts.delete(cleanFam);
+    });
+  }
+
+  function buildTvPlaybackUrl(rawUrl, prefSub) {
+    const clean = String(rawUrl || '').trim();
+    const subVal = encodeURIComponent(prefSub || 'vi');
+    if (/\/api\/(?:hls-master\/|ani-master\/|hls-src\/|clean-m3u8)/i.test(clean)) {
+      const hashIdx = clean.indexOf('#');
+      const noHash = hashIdx >= 0 ? clean.slice(0, hashIdx) : clean;
+      const abs = /^https?:\/\//i.test(noHash) ? noHash : (API_BASE + (noHash.charAt(0) === '/' ? noHash : '/' + noHash));
+      return /[?&]sub=/i.test(abs)
+        ? abs.replace(/([?&])sub=[^&]*/i, '$1sub=' + subVal)
+        : abs + (abs.indexOf('?') !== -1 ? '&' : '?') + 'sub=' + subVal;
+    }
+    return API_BASE + '/api/clean-m3u8?url=' + encodeURIComponent(clean) + '&sub=' + subVal;
+  }
+
   const state = {
     tab: 'discover',
     detailSlug: null,
@@ -215,6 +266,7 @@
       langOnboarded: false,
       subScale: 100,
       subColor: '#ffffff',
+      subFont: '',
       subStyle: 'outline',
       subWeight: 700,
       subPos: 'mid',
@@ -1713,7 +1765,11 @@ async function confirmSecretMode() {
           '</button>' +
           '<button class="s-row tv-focus" id="btnCycleSubColor" data-focus-key="set:subcolor" tabindex="-1">' +
             '<span>Màu chữ phụ đề</span>' +
-            '<span class="pill-toggle on" style="color:' + esc(state.prefs.subColor || '#ffffff') + '">' + ({ '#ffffff': 'Trắng', '#ffe066': 'Vàng rạp', '#7dd3fc': 'Cyan', '#cbd5e1': 'Xám dịu', '#fda4af': 'Hồng nhạt' }[(state.prefs.subColor || '#ffffff').toLowerCase()] || 'Tuỳ chỉnh') + '</span>' +
+            '<span class="pill-toggle on" style="color:' + esc(state.prefs.subColor || '#ffffff') + '">' + (TV_SUB_COLOR_LABELS[(state.prefs.subColor || '#ffffff').toLowerCase()] || 'Tuỳ chỉnh') + '</span>' +
+          '</button>' +
+          '<button class="s-row tv-focus" id="btnCycleSubFont" data-focus-key="set:subfont" tabindex="-1">' +
+            '<span>Phông chữ phụ đề</span>' +
+            '<span class="pill-toggle on">' + esc(state.prefs.subFont || 'Mặc định') + '</span>' +
           '</button>' +
           '<button class="s-row tv-focus" id="btnCycleSubStyle" data-focus-key="set:substyle" tabindex="-1">' +
             '<span>Kiểu nền &amp; độ đậm phụ đề</span>' +
@@ -1839,7 +1895,7 @@ async function confirmSecretMode() {
     const root = document.getElementById('playerRoot');
     const rawUrl = ep.link_m3u8.trim();
     const prefSub = state.prefs.defaultSubLang || 'vi';
-    const cleanUrl = API_BASE + '/api/clean-m3u8?url=' + encodeURIComponent(rawUrl) + '&sub=' + encodeURIComponent(prefSub);
+    const cleanUrl = buildTvPlaybackUrl(rawUrl, prefSub);
 
     let hls = null;
     let markers = [];
@@ -1941,6 +1997,9 @@ async function confirmSecretMode() {
       const st = state.prefs.subStyle || 'outline';
       const wt = Number(state.prefs.subWeight) === 400 ? '400' : '700';
       const pos = state.prefs.subPos || 'mid';
+      const fontFam = String(state.prefs.subFont || '').replace(/["';{}]/g, '').trim();
+      if (fontFam) ensureTvSubFontLoaded(fontFam);
+      const fontCssVal = fontFam ? ('"' + fontFam + '", sans-serif') : '';
       const bgVal = st === 'box85' ? 'rgba(0,0,0,0.85)' : (st === 'box55' ? 'rgba(0,0,0,0.55)' : 'transparent');
       const shVal = st === 'outline'
         ? '0 0 4px #000, 0 1px 3px #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000'
@@ -1950,6 +2009,18 @@ async function confirmSecretMode() {
       stage.style.setProperty('--mf-tv-sub-bg', bgVal);
       stage.style.setProperty('--mf-tv-sub-shadow', shVal);
       stage.style.setProperty('--mf-tv-sub-weight', wt);
+      stage.style.setProperty('--mf-tv-sub-font', fontCssVal || 'inherit');
+      let cueStyleEl = document.getElementById('mfTvCueFontStyle');
+      if (fontCssVal) {
+        if (!cueStyleEl) {
+          cueStyleEl = document.createElement('style');
+          cueStyleEl.id = 'mfTvCueFontStyle';
+          document.head.appendChild(cueStyleEl);
+        }
+        cueStyleEl.textContent = '.player-stage video::cue { font-family: ' + fontCssVal + ' !important; }';
+      } else if (cueStyleEl) {
+        cueStyleEl.textContent = '';
+      }
       try {
         const cueLine = pos === 'low' ? -1 : (pos === 'high' ? -4 : -2);
         if (video && video.textTracks) {
@@ -3223,9 +3294,18 @@ async function confirmSecretMode() {
     };
     const btnSubColor = document.getElementById('btnCycleSubColor');
     if (btnSubColor) btnSubColor.onclick = () => {
-      const cols = ['#ffffff', '#ffe066', '#7dd3fc', '#cbd5e1', '#fda4af'];
-      const idx = cols.indexOf((state.prefs.subColor || '#ffffff').toLowerCase());
-      state.prefs.subColor = cols[(idx >= 0 ? idx + 1 : 0) % cols.length];
+      const idx = TV_SUB_COLORS.indexOf((state.prefs.subColor || '#ffffff').toLowerCase());
+      state.prefs.subColor = TV_SUB_COLORS[(idx >= 0 ? idx + 1 : 0) % TV_SUB_COLORS.length];
+      savePrefs();
+      render();
+    };
+    const btnSubFont = document.getElementById('btnCycleSubFont');
+    if (btnSubFont) btnSubFont.onclick = () => {
+      const curFont = String(state.prefs.subFont || '');
+      const idx = TV_SUB_FONTS.indexOf(curFont);
+      const nextFont = TV_SUB_FONTS[(idx >= 0 ? idx + 1 : 0) % TV_SUB_FONTS.length];
+      state.prefs.subFont = nextFont;
+      if (nextFont) ensureTvSubFontLoaded(nextFont);
       savePrefs();
       render();
     };
@@ -3289,6 +3369,7 @@ async function confirmSecretMode() {
         autoNext: true,
         subScale: 100,
         subColor: '#ffffff',
+        subFont: '',
         subStyle: 'outline',
         subWeight: 700,
         subPos: 'mid',
