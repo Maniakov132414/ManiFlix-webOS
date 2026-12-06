@@ -1,6 +1,6 @@
 {
   "id": "bond.maniakov.maniflix",
-  "version": "3.0.3",
+  "version": "3.0.5",
   "vendor": "Maniakov",
   "type": "web",
   "main": "index.html",
@@ -8,8 +8,8 @@
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "splashBackground": "splash.png",
-  "bgColor": "#0b0f19",
-  "iconColor": "#FA2D48",
+  "bgColor": "#0a0a0c",
+  "iconColor": "#e5482e",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
   "handlesRelaunch": true,
