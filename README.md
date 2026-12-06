@@ -1,8 +1,9 @@
 # ManiFlix for LG webOS Smart TV
 
-Ứng dụng Smart TV (`bond.maniakov.maniflix` `v3.1.0`) dành cho LG webOS, cài đặt trực tiếp bằng **webOS Dev Manager** với tệp `.ipk` phát hành tự động trên GitHub Releases.
+Ứng dụng Smart TV (`bond.maniakov.maniflix` `v3.2.0`) dành cho LG webOS, cài đặt trực tiếp bằng **webOS Dev Manager** với tệp `.ipk` phát hành tự động trên GitHub Releases.
 
 ## Tính năng chính
+- Hỗ trợ Thích (Like), xem Bình luận trên trang chi tiết phim và hiển thị thông báo hệ thống khi khởi động ứng dụng.
 - Giao diện 10-foot TV tối ưu overscan (`48px` ngang, `32px` dọc) với vòng focus rõ nét và 100% icon vector SVG.
 - Điều khiển đầy đủ bằng Remote D-Pad (`37/38/39/40`), `OK`, `LG Back` (`461`), phím Media (`415/19/413/412/417`), phím Màu (`403/404/405/406`), và con trỏ Magic Remote.
 - Tìm kiếm bằng bàn phím ảo D-Pad trên màn hình (`A–Z`, `0–9`, Dấu cách, Xoá) và chủ đề nhanh.

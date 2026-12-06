@@ -1228,6 +1228,21 @@ body:not(.dpad-mode) .movie-card.tv-focus:hover .poster-wrap {
   font-weight: 700;
 }
 
+.tv-notice-banner {
+  position: fixed;
+  top: 28px;
+  right: 36px;
+  max-width: 440px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: rgba(14, 15, 20, 0.96);
+  border: 1px solid #3b82f6;
+  font-size: 15px;
+  z-index: 125;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
 .hidden {
   display: none !important;
 }

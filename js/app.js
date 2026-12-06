@@ -29,7 +29,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -173,6 +173,7 @@
     detailSlug: null,
     detailStack: [],
     detailData: null,
+    detailCommunity: { likes: 0, userLiked: false, comments: [] },
     detailFranchise: [],
     detailRelated: [],
     selectedServerIdx: 0,
@@ -1053,6 +1054,7 @@
     }
     state.detailSlug = slug;
     state.detailData = null;
+    state.detailCommunity = { likes: 0, userLiked: false, comments: [] };
     state.detailFranchise = [];
     state.detailRelated = [];
     state.selectedServerIdx = 0;
@@ -1060,10 +1062,12 @@
     try {
       const pair = await Promise.all([
         fetchMovieDetailCached(slug),
-        api('/api/franchise?slug=' + encodeURIComponent(slug)).catch(() => ({ seasons: [] }))
+        api('/api/franchise?slug=' + encodeURIComponent(slug)).catch(() => ({ seasons: [] })),
+        api('/api/movie/' + encodeURIComponent(slug) + '/community').catch(() => ({ likes: 0, userLiked: false, comments: [] }))
       ]);
       state.detailData = pair[0];
       state.detailFranchise = sortFranchiseList(pair[1].seasons || []);
+      state.detailCommunity = pair[2] || { likes: 0, userLiked: false, comments: [] };
       state.detailFranchiseMeta = {
         baseTitle: cleanFranchiseTitle(pair[1].baseTitle || ''),
         baseTitleVi: cleanFranchiseTitle(pair[1].baseTitleVi || (pair[0].movie && pair[0].movie.vi_name) || ''),
@@ -1122,6 +1126,7 @@
       '<div class="detail-actions">' +
         '<button class="btn-accent tv-focus" id="btnDetailPlay" data-focus-key="detail:play" tabindex="-1">' + svgIcon('play', 18) + '<span>' + (hist ? 'Xem tiếp: ' + esc(hist.episodeName || 'Tập 1') : 'Xem ngay') + '</span></button>' +
         '<button class="btn-glass tv-focus" id="btnDetailFav" data-focus-key="detail:fav" tabindex="-1">' + svgIcon(isFavorite(m.slug) ? 'check' : 'bookmark', 18) + '<span>' + (isFavorite(m.slug) ? 'Đã lưu' : 'Lưu') + '</span></button>' +
+        '<button class="btn-glass tv-focus" id="btnDetailLike" data-focus-key="detail:like" tabindex="-1"><span>' + ((state.detailCommunity && state.detailCommunity.userLiked) ? 'Đã thích' : 'Thích') + ' (' + ((state.detailCommunity && state.detailCommunity.likes) || 0) + ')</span></button>' +
         '<button class="btn-glass tv-focus" id="btnDetailBlock" data-focus-key="detail:block" tabindex="-1">' + svgIcon('eyeOff', 18) + '<span>Ẩn</span></button>' +
       '</div>' +
       '<div class="chips-row">' +
@@ -1170,6 +1175,18 @@
           (srv.server_data || []).map((ep, idx) => '<button class="ep-btn tv-focus ' + (hist && hist.episodeIndex === idx ? 'active' : '') + '" data-play-ep="' + idx + '" data-focus-key="ep:' + idx + '" tabindex="-1">' + esc(ep.name) + '</button>').join('') +
         '</div>' +
       '</div>' +
+      (function () {
+        const cmts = (state.detailCommunity && Array.isArray(state.detailCommunity.comments)) ? state.detailCommunity.comments.slice(0, 8) : [];
+        if (!cmts.length) return '';
+        return '<div class="glass-box" style="margin-top:14px">' +
+          '<div style="font-weight:800;font-size:17px;margin-bottom:10px">Bình luận (' + state.detailCommunity.comments.length + ')</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' +
+          cmts.map((c) => '<div style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:14px">' +
+            '<div style="display:flex;justify-content:space-between;margin-bottom:4px;font-weight:700;color:#ffffff"><span>' + esc(c.author || 'Khán giả') + (c.isAdmin ? ' [Admin]' : '') + '</span></div>' +
+            '<div style="color:var(--text-secondary);line-height:1.45">' + esc(c.text || '') + '</div>' +
+          '</div>').join('') +
+          '</div></div>';
+      })() +
       (state.detailRelated.length ? '<div class="section-hdr"><h3 class="section-title">Có thể bạn cũng thích</h3></div><div class="rail">' + state.detailRelated.map((rm) => movieCardHtml(rm, 'rel')).join('') + '</div>' : '') +
     '</div>';
 
@@ -1713,7 +1730,7 @@ async function confirmSecretMode() {
         '<div class="settings-label">' + tr('Trình phát TV', 'TV Player') + '</div>' +
         '<div class="settings-card">' +
           '<button class="s-row tv-focus" id="btnCycleTvVolBoost" data-focus-key="set:volboost" tabindex="-1">' +
-            '<div><div>Khuếch đại âm lượng (Audio Boost)</div><div class="s-sub">Tăng âm lượng từ 100% lên đến 300% kèm chống rè loa</div></div>' +
+            '<div><div>Khuếch đại âm lượng (Audio Boost)</div><div class="s-sub">Tăng âm lượng từ 100% lên đến 300%</div></div>' +
             '<span class="pill-toggle on">' + (state.prefs.volBoost || 100) + '%</span>' +
           '</button>' +
           '<button class="s-row tv-focus" id="btnToggleAutoAds" data-focus-key="set:autoads" tabindex="-1">' +
@@ -3099,6 +3116,15 @@ async function confirmSecretMode() {
       dFav.innerHTML = svgIcon(favActive ? 'check' : 'bookmark', 18) + '<span>' + (favActive ? 'Đã lưu' : 'Lưu') + '</span>';
       toast(favActive ? 'Đã lưu vào tủ phim' : 'Đã xoá khỏi tủ phim');
     };
+    const dLike = document.getElementById('btnDetailLike');
+    if (dLike) dLike.onclick = async () => {
+      try {
+        const m = state.detailData.movie;
+        const r = await api('/api/movie/' + encodeURIComponent(m.slug) + '/like', { method: 'POST', json: {} });
+        state.detailCommunity = Object.assign(state.detailCommunity || { comments: [] }, { likes: r.likes || 0, userLiked: Boolean(r.userLiked) });
+        dLike.innerHTML = '<span>' + (state.detailCommunity.userLiked ? 'Đã thích' : 'Thích') + ' (' + state.detailCommunity.likes + ')</span>';
+      } catch (e) {}
+    };
     const dBlock = document.getElementById('btnDetailBlock');
     if (dBlock) dBlock.onclick = () => {
       const m = state.detailData.movie;
@@ -3802,9 +3828,33 @@ async function confirmSecretMode() {
     }
   }, 8000);
 
+  async function checkTvAnnouncement() {
+    try {
+      const data = await api('/api/announcements/active');
+      const ann = data && data.announcement;
+      if (!ann || !ann.id || !ann.message) return;
+      if (localStorage.getItem('mf.dismissedNotice') === ann.id) return;
+      const old = document.getElementById('tvAdminNoticeBanner');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      const clr = ann.level === 'warn' ? '#f59e0b' : (ann.level === 'important' ? '#e5482e' : (ann.level === 'maintenance' ? '#a855f7' : '#3b82f6'));
+      const box = document.createElement('div');
+      box.id = 'tvAdminNoticeBanner';
+      box.className = 'tv-notice-banner';
+      box.style.borderColor = clr;
+      box.innerHTML = '<div style="font-weight:800;margin-bottom:4px;color:#ffffff">' + esc(ann.title || 'THÔNG BÁO') + '</div>' +
+        '<div style="color:#cbd5e1;line-height:1.4">' + esc(ann.message) + '</div>';
+      document.body.appendChild(box);
+      setTimeout(() => {
+        try { localStorage.setItem('mf.dismissedNotice', ann.id); } catch (e) {}
+        if (box.parentNode) box.parentNode.removeChild(box);
+      }, 10000);
+    } catch (e) {}
+  }
+
   applyTheme();
   if (!state.token) updateAccountUI();
   loadDiscover();
+  setTimeout(() => { checkTvAnnouncement(); }, 1200);
   if (!state.prefs.langOnboarded) {
     setTimeout(() => openTvLanguageModal(true), 200);
   } else {

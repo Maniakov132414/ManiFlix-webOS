@@ -69,17 +69,17 @@ jobs:
           path: dist/ManiFlix-webOS.ipk
           retention-days: 30
 
-      - name: Publish Release v3.1.0
+      - name: Publish Release v3.2.0
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.0
-          name: ManiFlix webOS TV v3.1.0
+          tag_name: v3.2.0
+          name: ManiFlix webOS TV v3.2.0
           body: |
-            ## ManiFlix LG webOS Smart TV (`v3.1.0`)
-            - Cập nhật biểu tượng ứng dụng Kinetic Slash và màn hình chờ mới.
-            - Tuỳ chỉnh phụ đề TV nâng cao (kích thước chữ, màu chữ, kiểu nền/viền/độ đậm và vị trí dọc).
-            - Khuếch đại âm lượng trình phát (Audio Boost 100% - 300% kèm chống rè loa).
+            ## ManiFlix LG webOS Smart TV (`v3.2.0`)
+            - Hỗ trợ Thích (Like) và xem Bình luận trực tiếp trên trang chi tiết phim.
+            - Hiển thị thông báo hệ thống khi khởi động ứng dụng.
+            - Tinh chỉnh mô tả Khuếch đại âm lượng trình phát (Audio Boost 100% - 300%).
             - App ID: `bond.maniakov.maniflix` (1920x1080 webOS TV), cài đặt trực tiếp qua **webOS Dev Manager** với tệp `ManiFlix-webOS.ipk`.
           files: dist/ManiFlix-webOS.ipk
           overwrite_files: true
