@@ -69,17 +69,17 @@ jobs:
           path: dist/ManiFlix-webOS.ipk
           retention-days: 30
 
-      - name: Publish Release v3.2.1
+      - name: Publish Release v3.3.0
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2.1
-          name: ManiFlix webOS TV v3.2.1
+          tag_name: v3.3.0
+          name: ManiFlix webOS TV v3.3.0
           body: |
-            ## ManiFlix LG webOS Smart TV (`v3.2.1`, Build 321)
-            - Tối ưu phát luồng trực tiếp (Direct Stream), giảm độ trễ khi mở phim.
-            - Đồng bộ bảng 18 màu chữ phụ đề kèm nhãn tiếng Việt đầy đủ trong Cài đặt.
-            - Thêm tuỳ chọn Phông chữ phụ đề (8 phông chữ, tải CSS phông theo nhu cầu cho trình duyệt TV).
+            ## ManiFlix LG webOS Smart TV (`v3.3.0`, Build 330)
+            - Cập nhật biểu tượng ứng dụng 3D mặc định mới (`icon.png`, `largeIcon.png`) và màn hình khởi động (`splash.png` 1920x1080).
+            - Hỗ trợ Chủ đề & Biểu tượng theo mùa đồng bộ từ máy chủ: đổi logo thanh bên tự động, hiển thị lời chúc lễ hội & hàng phim đề xuất theo mùa điều hướng mượt bằng D-Pad.
+            - Thêm tuỳ chọn bật/tắt Chủ đề theo mùa trong Cài đặt (lưu cục bộ, không làm chậm khởi động khi ngoại tuyến).
             - App ID: `bond.maniakov.maniflix` (1920x1080 webOS TV), cài đặt trực tiếp qua **webOS Dev Manager** với tệp `ManiFlix-webOS.ipk`.
           files: dist/ManiFlix-webOS.ipk
           overwrite_files: true

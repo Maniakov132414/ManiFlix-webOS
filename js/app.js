@@ -29,7 +29,7 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.2.1';
+  const APP_VERSION = '3.3.0';
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -154,6 +154,7 @@
       list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
       user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
       wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+      sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
       trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
       backspace: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>'
     };
@@ -258,6 +259,7 @@
       surface: '#121216',
       ambient: true,
       ultraSmooth: true,
+      seasonalThemeEnabled: localStorage.getItem('mf.seasonalThemeEnabled') !== '0',
       autoCutAds: true,
       introSkip: 'button',
       autoNext: true,
@@ -290,6 +292,7 @@
       serverCpuSeries: []
     },
     player: null,
+    seasonalTheme: null,
     lastFocusKey: 'nav:discover'
   };
 
@@ -377,7 +380,174 @@
 
   function savePrefs() {
     localStorage.setItem('mf.prefs', JSON.stringify(state.prefs));
+    try { localStorage.setItem('mf.seasonalThemeEnabled', state.prefs.seasonalThemeEnabled !== false ? '1' : '0'); } catch (e) {}
     applyTheme();
+  }
+
+  const SEASONAL_META = {
+    newyear: {
+      viGreeting: 'Chúc Mừng Năm Mới — Khởi đầu rực rỡ',
+      enGreeting: 'Happy New Year — Seasonal Picks',
+      viTitle: 'Tuyển Tập Phim Chào Năm Mới',
+      enTitle: 'New Year Picks'
+    },
+    christmas: {
+      viGreeting: 'Giáng Sinh An Lành — Ấm áp mùa lễ hội',
+      enGreeting: 'Merry Christmas — Holiday Picks',
+      viTitle: 'Tuyển Tập Phim Mùa Giáng Sinh',
+      enTitle: 'Christmas Picks'
+    },
+    tet: {
+      viGreeting: 'Chúc Mừng Năm Mới — An Khang Thịnh Vượng',
+      enGreeting: 'Lunar New Year — Spring Picks',
+      viTitle: 'Tuyển Tập Phim Xuân Sum Vầy',
+      enTitle: 'Lunar New Year Picks'
+    },
+    valentine: {
+      viGreeting: 'Valentine Ngọt Ngào — Gửi trọn yêu thương',
+      enGreeting: 'Happy Valentine — Romance Picks',
+      viTitle: 'Tuyển Tập Phim Lãng Mạn 14/02',
+      enTitle: 'Valentine Picks'
+    },
+    hungkings: {
+      viGreeting: 'Giỗ Tổ Hùng Vương — Uống nước nhớ nguồn',
+      enGreeting: 'Hung Kings Commemoration',
+      viTitle: 'Tuyển Tập Phim Lịch Sử & Văn Hóa Việt',
+      enTitle: 'Vietnamese Heritage Picks'
+    },
+    reunification: {
+      viGreeting: 'Chào Mừng Đại Lễ 30/04 - 01/05',
+      enGreeting: 'Reunification & Labor Day Picks',
+      viTitle: 'Tuyển Tập Phim Lịch Sử & Điện Ảnh Việt',
+      enTitle: 'Holiday Cinema Picks'
+    },
+    nationalday: {
+      viGreeting: 'Chào Mừng Quốc Khánh 02/09',
+      enGreeting: 'National Day 02/09 Picks',
+      viTitle: 'Tuyển Tập Phim Mừng Lễ Quốc Khánh',
+      enTitle: 'National Day Picks'
+    },
+    midautumn: {
+      viGreeting: 'Trung Thu Đoàn Viên — Vui tết trông trăng',
+      enGreeting: 'Mid-Autumn Festival Picks',
+      viTitle: 'Tuyển Tập Phim Đêm Trăng Rằm',
+      enTitle: 'Mid-Autumn Picks'
+    },
+    halloween: {
+      viGreeting: 'Happy Halloween — Đêm hội hóa trang',
+      enGreeting: 'Happy Halloween — Spooky Picks',
+      viTitle: 'Tuyển Tập Phim Kinh Dị & Bí Ẩn',
+      enTitle: 'Halloween Picks'
+    }
+  };
+
+  function isSeasonalEnabled() {
+    return state.prefs.seasonalThemeEnabled !== false;
+  }
+
+  function applySeasonalBrandIcon() {
+    const img = document.getElementById('brandLogoImg') || document.querySelector('.tv-brand .brand-logo');
+    if (!img) return;
+    const sData = state.seasonalTheme;
+    if (!isSeasonalEnabled() || !sData) {
+      if (img.dataset.seasonalSrc !== 'icon.png') {
+        img.dataset.seasonalSrc = 'icon.png';
+        img.onerror = null;
+        img.src = 'icon.png';
+      }
+      return;
+    }
+    const custom = String(sData.customIconUrl || '').trim();
+    const iconPath = String(sData.iconUrl || '').trim();
+    let target = 'icon.png';
+    if (custom) {
+      target = custom.indexOf('http') === 0 ? custom : (API_BASE + (custom.charAt(0) === '/' ? custom : '/' + custom));
+    } else if (iconPath) {
+      target = iconPath.indexOf('http') === 0 ? iconPath : (API_BASE + (iconPath.charAt(0) === '/' ? iconPath : '/' + iconPath));
+    }
+    if (img.dataset.seasonalSrc === target) return;
+    img.dataset.seasonalSrc = target;
+    img.onerror = function () {
+      this.onerror = null;
+      this.dataset.seasonalSrc = 'icon.png';
+      this.src = 'icon.png';
+    };
+    img.src = target;
+  }
+
+  function renderSeasonalSectionHtml() {
+    if (!isSeasonalEnabled()) return '';
+    const sData = state.seasonalTheme;
+    if (!sData || !sData.activeSeason || sData.activeSeason === 'none') return '';
+    const rawMovies = Array.isArray(sData.movies) ? sData.movies : [];
+    const vis = rawMovies.filter((m) => m && m.slug && !isBlocked(m.slug)).slice(0, 14);
+    if (!vis.length) return '';
+    const seasonKey = String(sData.activeSeason || '').trim();
+    const meta = SEASONAL_META[seasonKey] || {};
+    const apiGreeting = String(sData.greeting || '').trim();
+    const greetingText = apiGreeting || (state.prefs.uiLang === 'en' ? (meta.enGreeting || 'Seasonal Picks') : (meta.viGreeting || 'Tuyển Tập Theo Mùa'));
+    const sectionTitle = String(sData.railTitle || '').trim() || (state.prefs.uiLang === 'en' ? (meta.enTitle || 'Seasonal Recommendations') : (meta.viTitle || 'Đề Xuất Theo Mùa'));
+    return '<div class="seasonal-hdr">' +
+      '<div class="seasonal-hdr-left">' +
+        '<h3 class="section-title">' + esc(sectionTitle) + '</h3>' +
+        '<span class="seasonal-greeting-pill">' + svgIcon('sparkles', 16) + '<span>' + esc(greetingText) + '</span></span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="rail">' + vis.map((m) => movieCardHtml(m, 'seasonal')).join('') + '</div>';
+  }
+
+  async function fetchSeasonalTheme() {
+    const url = API_BASE + '/api/theme/seasonal';
+    try {
+      let data = null;
+      if (typeof fetch === 'function') {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        let timer = null;
+        const fetchOpts = { headers: { Accept: 'application/json' } };
+        if (ctrl) {
+          fetchOpts.signal = ctrl.signal;
+          timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 4500);
+        }
+        try {
+          const fetchPromise = fetch(url, fetchOpts).then((res) => (res && res.ok ? res.json() : null));
+          data = ctrl
+            ? await fetchPromise
+            : await Promise.race([
+                fetchPromise,
+                new Promise((resolve) => { setTimeout(() => resolve(null), 4500); })
+              ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      } else {
+        data = await new Promise((resolve) => {
+          try {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.timeout = 4500;
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.onreadystatechange = () => {
+              if (xhr.readyState !== 4) return;
+              if (xhr.status >= 200 && xhr.status < 300) {
+                try { resolve(JSON.parse(xhr.responseText || '{}')); } catch (e) { resolve(null); }
+              } else {
+                resolve(null);
+              }
+            };
+            xhr.ontimeout = () => resolve(null);
+            xhr.onerror = () => resolve(null);
+            xhr.send(null);
+          } catch (e) { resolve(null); }
+        });
+      }
+      if (!data || !data.ok) return;
+      state.seasonalTheme = data;
+      applySeasonalBrandIcon();
+      const mount = document.getElementById('seasonalMount');
+      if (mount && state.tab === 'discover' && state.category === 'all' && !state.detailSlug) {
+        mount.innerHTML = renderSeasonalSectionHtml();
+      }
+    } catch (e) {}
   }
 
   function resolveImg(raw) {
@@ -1050,6 +1220,8 @@
         '</div>';
       }
 
+      html += '<div id="seasonalMount">' + renderSeasonalSectionHtml() + '</div>';
+
       const histSlice = state.history.filter(visibleLibraryItem).slice(0, 12);
       if (histSlice.length > 0) {
         html += '<div class="section-hdr"><h3 class="section-title">' + tr('Tiếp tục xem', 'Continue Watching') + '</h3></div><div class="rail">';
@@ -1712,6 +1884,7 @@ async function confirmSecretMode() {
 
     const modeLabels = { dark: 'Tối', oled: 'Đen OLED', light: 'Sáng', custom: 'Tuỳ chỉnh' };
     const skipLabels = { button: 'Hiện nút bỏ qua (OK)', auto: 'Tự động bỏ qua', off: 'Tắt' };
+    const seasonalOn = isSeasonalEnabled();
 
     return '<div class="settings-wrap">' +
       '<div class="settings-section">' +
@@ -1737,6 +1910,13 @@ async function confirmSecretMode() {
               '<div class="s-sub">Chế độ hiện tại: ' + (modeLabels[state.prefs.themeMode] || 'Tối') + '</div>' +
             '</div>' +
             '<span style="color:var(--accent)">' + svgIcon('chevRight', 20) + '</span>' +
+          '</button>' +
+          '<button class="s-row tv-focus" id="btnToggleSeasonalTheme" data-focus-key="set:seasonal" tabindex="-1">' +
+            '<div>' +
+              '<div style="font-weight:700">' + tr('Chủ đề & Biểu tượng theo mùa', 'Seasonal Theme & Icon') + '</div>' +
+              '<div class="s-sub">' + tr('Hiển thị biểu tượng lễ hội, lời chúc & phim đề xuất theo mùa', 'Show seasonal brand icon, greeting & recommended movies rail') + '</div>' +
+            '</div>' +
+            '<span class="pill-toggle ' + (seasonalOn ? 'on' : '') + '">' + (seasonalOn ? tr('BẬT', 'ON') : tr('TẮT', 'OFF')) + '</span>' +
           '</button>' +
           '<button class="s-row tv-focus" id="btnSettingsMonitor" data-focus-key="set:monitor" tabindex="-1">' +
             '<div>' +
@@ -3273,6 +3453,14 @@ async function confirmSecretMode() {
       el.onclick = () => { state.settingsSubPage = el.dataset.subpage; render(); focusFirstInMain(); };
     });
 
+    const btnSeasonal = document.getElementById('btnToggleSeasonalTheme');
+    if (btnSeasonal) btnSeasonal.onclick = () => {
+      state.prefs.seasonalThemeEnabled = !(state.prefs.seasonalThemeEnabled !== false);
+      savePrefs();
+      applySeasonalBrandIcon();
+      render();
+      toast(state.prefs.seasonalThemeEnabled ? tr('Đã bật Chủ đề theo mùa', 'Seasonal Theme enabled') : tr('Đã tắt Chủ đề theo mùa', 'Seasonal Theme disabled'));
+    };
     const btnLang = document.getElementById('btnToggleUiLang');
     if (btnLang) btnLang.onclick = () => { state.prefs.uiLang = state.prefs.uiLang === 'en' ? 'vi' : 'en'; savePrefs(); render(); };
     const btnDefSub = document.getElementById('btnCycleDefaultSub');
@@ -3364,6 +3552,7 @@ async function confirmSecretMode() {
         surface: defPal.surface,
         ambient: true,
         ultraSmooth: true,
+        seasonalThemeEnabled: true,
         autoCutAds: true,
         introSkip: 'button',
         autoNext: true,
@@ -3376,6 +3565,7 @@ async function confirmSecretMode() {
         volBoost: 100
       });
       savePrefs();
+      applySeasonalBrandIcon();
       toast('Đã đặt lại mặc định Editorial Noir');
       render();
     };
@@ -3933,8 +4123,10 @@ async function confirmSecretMode() {
   }
 
   applyTheme();
+  applySeasonalBrandIcon();
   if (!state.token) updateAccountUI();
   loadDiscover();
+  fetchSeasonalTheme();
   setTimeout(() => { checkTvAnnouncement(); }, 1200);
   if (!state.prefs.langOnboarded) {
     setTimeout(() => openTvLanguageModal(true), 200);

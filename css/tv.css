@@ -1243,6 +1243,41 @@ body:not(.dpad-mode) .movie-card.tv-focus:hover .poster-wrap {
   pointer-events: none;
 }
 
+/* Seasonal Greeting & Recommended Rail */
+.seasonal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 4px 12px;
+}
+
+.seasonal-hdr-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.seasonal-greeting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.seasonal-greeting-pill svg {
+  color: var(--accent);
+}
+
 .hidden {
   display: none !important;
 }
