@@ -29,7 +29,8 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.3.1';
+  const APP_BUILD = 331;
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -293,6 +294,7 @@
     },
     player: null,
     seasonalTheme: null,
+    seasonalExpanded: false,
     lastFocusKey: 'nav:discover'
   };
 
@@ -445,6 +447,12 @@
     return state.prefs.seasonalThemeEnabled !== false;
   }
 
+  function isChristmasSeasonalActive() {
+    if (!isSeasonalEnabled()) return false;
+    const sData = state.seasonalTheme;
+    return Boolean(sData && String(sData.activeSeason || '').trim() === 'christmas');
+  }
+
   function applySeasonalBrandIcon() {
     const img = document.getElementById('brandLogoImg') || document.querySelector('.tv-brand .brand-logo');
     if (!img) return;
@@ -475,29 +483,394 @@
     img.src = target;
   }
 
+  function renderCarouselCtrlsHtml(railKey, count, extraHtml) {
+    const arrows = count > 1
+      ? '<button class="carousel-arrow tv-focus" data-carousel-prev="' + esc(railKey) + '" data-focus-key="carousel:' + esc(railKey) + ':prev" tabindex="-1" aria-label="' + esc(tr('Cuộn trái', 'Scroll left')) + '">' + svgIcon('chevLeft', 18) + '</button>' +
+        '<button class="carousel-arrow tv-focus" data-carousel-next="' + esc(railKey) + '" data-focus-key="carousel:' + esc(railKey) + ':next" tabindex="-1" aria-label="' + esc(tr('Cuộn phải', 'Scroll right')) + '">' + svgIcon('chevRight', 18) + '</button>'
+      : '';
+    return '<div class="carousel-ctrls">' + arrows + (extraHtml || '') + '</div>';
+  }
+
+  function stepCarouselRail(key, dir) {
+    const rail = document.querySelector('.rail.carousel-rail[data-carousel-rail="' + key + '"]');
+    if (!rail) return;
+    const cards = rail.querySelectorAll('.movie-card');
+    if (!cards.length) return;
+    const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    const stride = cards.length > 1
+      ? Math.max(120, cards[1].offsetLeft - cards[0].offsetLeft)
+      : (cards[0].offsetWidth + 18);
+
+    if (maxScroll <= 4) {
+      const curIdx = parseInt(rail.dataset.carouselIdx || '0', 10) || 0;
+      const nextIdx = (curIdx + dir + cards.length) % cards.length;
+      rail.dataset.carouselIdx = String(nextIdx);
+      return;
+    }
+
+    const pageStep = Math.max(stride, Math.floor((rail.clientWidth * 0.72) / stride) * stride);
+    const curLeft = rail.scrollLeft;
+    if (dir > 0) {
+      if (curLeft >= maxScroll - 6) {
+        rail.scrollLeft = 0;
+        rail.dataset.carouselIdx = '0';
+      } else {
+        const nextLeft = Math.min(maxScroll, curLeft + pageStep);
+        rail.scrollLeft = nextLeft;
+        rail.dataset.carouselIdx = String(Math.min(cards.length - 1, Math.round(nextLeft / stride)));
+      }
+    } else {
+      if (curLeft <= 6) {
+        rail.scrollLeft = maxScroll;
+        rail.dataset.carouselIdx = String(cards.length - 1);
+      } else {
+        const prevLeft = Math.max(0, curLeft - pageStep);
+        rail.scrollLeft = prevLeft;
+        rail.dataset.carouselIdx = String(Math.max(0, Math.round(prevLeft / stride)));
+      }
+    }
+  }
+
+  function drawSnowLedgeCanvas(canvas) {
+    if (!canvas) return;
+    const parent = canvas.parentElement;
+    const w = Math.max(320, (parent && parent.clientWidth) ? parent.clientWidth : 1480);
+    const target = canvas.dataset.snowTarget || 'hero';
+    const h = target === 'hero' ? 66 : 48;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+
+    let seed = target === 'hero' ? 20261225 : 20261231;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    const baseH = target === 'hero' ? 14 : 10;
+    const amp1 = target === 'hero' ? 4.4 : 3.0;
+    const amp2 = target === 'hero' ? 2.3 : 1.6;
+    const ph1 = rand() * Math.PI * 2;
+    const ph2 = rand() * Math.PI * 2;
+
+    function snowY(x) {
+      return baseH + Math.sin(x * 0.011 + ph1) * amp1 + Math.cos(x * 0.026 + ph2) * amp2 + Math.sin(x * 0.062) * 1.05;
+    }
+
+    function drawIcicle(cx, halfW, len, tipDrift) {
+      const rootY = snowY(cx) - 3;
+      const tipY = Math.min(h - 2, rootY + len);
+      const actualLen = tipY - rootY;
+      if (actualLen < 5) return;
+
+      const grad = ctx.createLinearGradient(cx - halfW, rootY, cx + tipDrift, tipY);
+      grad.addColorStop(0, 'rgba(244, 251, 255, 0.72)');
+      grad.addColorStop(0.38, 'rgba(195, 232, 255, 0.42)');
+      grad.addColorStop(0.80, 'rgba(218, 244, 255, 0.22)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.12)');
+
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, rootY);
+      ctx.quadraticCurveTo(cx - halfW * 0.45, rootY + actualLen * 0.48, cx + tipDrift, tipY);
+      ctx.quadraticCurveTo(cx + halfW * 0.45, rootY + actualLen * 0.48, cx + halfW, rootY);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW * 0.34, rootY + 3);
+      ctx.quadraticCurveTo(cx - halfW * 0.14, rootY + actualLen * 0.42, cx + tipDrift * 0.65, rootY + actualLen * 0.78);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + tipDrift, tipY - 1.2, 1.05, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fill();
+    }
+
+    let ix = 20;
+    while (ix < w - 20) {
+      if (rand() > 0.14) {
+        const hw = (target === 'hero' ? 2.4 : 1.8) + rand() * (target === 'hero' ? 2.7 : 1.7);
+        const ilen = (target === 'hero' ? 14 : 9) + rand() * (target === 'hero' ? 22 : 13);
+        const drift = (rand() - 0.5) * 2.2;
+        drawIcicle(ix, hw, ilen, drift);
+        if (rand() > 0.58 && ix + 14 < w - 20) {
+          drawIcicle(ix + 6 + rand() * 5, hw * 0.65, ilen * (0.48 + rand() * 0.28), drift * 0.5);
+        }
+      }
+      ix += 22 + rand() * 32;
+    }
+
+    const step = 6;
+    const pts = [];
+    for (let x = 0; x <= w; x += step) {
+      pts.push([x, snowY(x)]);
+    }
+    if (pts[pts.length - 1][0] < w) pts.push([w, snowY(w)]);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, pts[pts.length - 1][1]);
+    for (let i = pts.length - 2; i >= 0; i--) {
+      const cur = pts[i];
+      const next = pts[i + 1];
+      const mx = (cur[0] + next[0]) * 0.5;
+      const my = (cur[1] + next[1]) * 0.5;
+      ctx.quadraticCurveTo(next[0], next[1], mx, my);
+    }
+    ctx.lineTo(0, pts[0][1]);
+    ctx.closePath();
+
+    ctx.shadowColor = 'rgba(135, 185, 235, 0.45)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+
+    const snowGrad = ctx.createLinearGradient(0, 0, 0, baseH + amp1 + amp2 + 2);
+    snowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+    snowGrad.addColorStop(0.55, 'rgba(242, 248, 255, 0.92)');
+    snowGrad.addColorStop(1, 'rgba(205, 228, 248, 0.86)');
+    ctx.fillStyle = snowGrad;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.moveTo(0, pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + cur[0]) * 0.5, (prev[1] + cur[1]) * 0.5);
+    }
+    ctx.lineTo(w, pts[pts.length - 1][1]);
+    ctx.strokeStyle = 'rgba(180, 220, 252, 0.62)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, Math.max(2, pts[0][1] - 3));
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const cur = pts[i];
+      ctx.quadraticCurveTo(prev[0], Math.max(2, prev[1] - 3), (prev[0] + cur[0]) * 0.5, Math.max(2, (prev[1] + cur[1]) * 0.5 - 3));
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function renderSeasonalSnowCaps() {
+    const xmas = isChristmasSeasonalActive();
+    const heroCard = document.getElementById('heroCard');
+    if (heroCard) {
+      heroCard.classList.toggle('is-christmas', xmas);
+      let heroCanvas = heroCard.querySelector('.christmas-snow-ledge-canvas[data-snow-target="hero"]');
+      if (xmas) {
+        if (!heroCanvas) {
+          heroCanvas = document.createElement('canvas');
+          heroCanvas.className = 'christmas-snow-ledge-canvas';
+          heroCanvas.setAttribute('data-snow-target', 'hero');
+          heroCanvas.setAttribute('aria-hidden', 'true');
+          const bodyEl = heroCard.querySelector('.hero-body');
+          heroCard.insertBefore(heroCanvas, bodyEl || null);
+        }
+        drawSnowLedgeCanvas(heroCanvas);
+      } else if (heroCanvas && heroCanvas.parentNode) {
+        heroCanvas.parentNode.removeChild(heroCanvas);
+      }
+    }
+    const sBanner = document.getElementById('seasonalBanner');
+    if (sBanner) {
+      sBanner.classList.toggle('is-christmas', xmas);
+      const sCanvas = sBanner.querySelector('.christmas-snow-ledge-canvas[data-snow-target="seasonal"]');
+      if (xmas && sCanvas) {
+        drawSnowLedgeCanvas(sCanvas);
+      } else if (!xmas && sCanvas && sCanvas.parentNode) {
+        sCanvas.parentNode.removeChild(sCanvas);
+      }
+    }
+  }
+
+  let particleRafId = 0;
+  let particleLastTs = 0;
+  let particleList = [];
+  let particleSprites = null;
+
+  function buildParticleSprites(isSnow) {
+    const sizes = [8, 12, 16];
+    return sizes.map((sz) => {
+      const c = document.createElement('canvas');
+      c.width = sz;
+      c.height = sz;
+      const g = c.getContext('2d');
+      if (g) {
+        const r = sz * 0.5;
+        const rg = g.createRadialGradient(r, r, 0, r, r, r);
+        if (isSnow) {
+          rg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+          rg.addColorStop(0.45, 'rgba(225, 244, 255, 0.65)');
+          rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        } else {
+          rg.addColorStop(0, 'rgba(255, 232, 175, 0.85)');
+          rg.addColorStop(0.5, 'rgba(255, 200, 110, 0.35)');
+          rg.addColorStop(1, 'rgba(255, 200, 110, 0)');
+        }
+        g.fillStyle = rg;
+        g.fillRect(0, 0, sz, sz);
+      }
+      return c;
+    });
+  }
+
+  function stopSeasonalParticles() {
+    if (particleRafId) {
+      cancelAnimationFrame(particleRafId);
+      particleRafId = 0;
+    }
+    particleLastTs = 0;
+    const canvas = document.getElementById('seasonalParticlesCanvas');
+    if (canvas) {
+      canvas.classList.add('hidden');
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function resizeSeasonalParticles() {
+    const canvas = document.getElementById('seasonalParticlesCanvas');
+    if (!canvas) return;
+    const w = window.innerWidth || 1920;
+    const h = window.innerHeight || 1080;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
+
+  function syncSeasonalParticles() {
+    const sData = state.seasonalTheme;
+    const seasonKey = sData ? String(sData.activeSeason || '').trim() : '';
+    const shouldRun = Boolean(
+      isSeasonalEnabled() &&
+      seasonKey &&
+      seasonKey !== 'none' &&
+      !state.player &&
+      !document.body.classList.contains('is-playing') &&
+      !document.hidden
+    );
+    if (!shouldRun) {
+      stopSeasonalParticles();
+      return;
+    }
+    const canvas = document.getElementById('seasonalParticlesCanvas');
+    if (!canvas) return;
+    resizeSeasonalParticles();
+    canvas.classList.remove('hidden');
+
+    const isSnow = seasonKey === 'christmas';
+    if (!particleSprites || particleSprites.isSnow !== isSnow) {
+      particleSprites = buildParticleSprites(isSnow);
+      particleSprites.isSnow = isSnow;
+    }
+
+    if (!particleList.length) {
+      const w = canvas.width || 1920;
+      const h = canvas.height || 1080;
+      for (let i = 0; i < 34; i++) {
+        particleList.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vy: 20 + Math.random() * 26,
+          vx: (Math.random() - 0.5) * 10,
+          phase: Math.random() * Math.PI * 2,
+          sway: 10 + Math.random() * 14,
+          alpha: 0.25 + Math.random() * 0.42,
+          spriteIdx: i % 3
+        });
+      }
+    }
+
+    if (particleRafId) return;
+    const tick = (ts) => {
+      if (state.player || document.body.classList.contains('is-playing') || !isSeasonalEnabled() || document.hidden) {
+        stopSeasonalParticles();
+        return;
+      }
+      if (!particleLastTs) particleLastTs = ts;
+      const dt = Math.min(0.05, Math.max(0.008, (ts - particleLastTs) / 1000));
+      particleLastTs = ts;
+
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width || 1920;
+      const h = canvas.height || 1080;
+      if (ctx) {
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < particleList.length; i++) {
+          const p = particleList[i];
+          p.phase += dt * 1.1;
+          p.y += p.vy * dt;
+          p.x += (p.vx + Math.sin(p.phase) * p.sway) * dt;
+          if (p.y > h + 16) { p.y = -16; p.x = Math.random() * w; }
+          if (p.x < -16) p.x = w + 16;
+          if (p.x > w + 16) p.x = -16;
+          ctx.globalAlpha = p.alpha;
+          ctx.drawImage(particleSprites[p.spriteIdx], p.x, p.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+      particleRafId = requestAnimationFrame(tick);
+    };
+    particleRafId = requestAnimationFrame(tick);
+  }
+
+  function syncSeasonalEffects() {
+    document.body.classList.toggle('christmas-active', isChristmasSeasonalActive());
+    renderSeasonalSnowCaps();
+    syncSeasonalParticles();
+  }
+
   function renderSeasonalSectionHtml() {
     if (!isSeasonalEnabled()) return '';
     const sData = state.seasonalTheme;
     if (!sData || !sData.activeSeason || sData.activeSeason === 'none') return '';
     const rawMovies = Array.isArray(sData.movies) ? sData.movies : [];
-    const vis = rawMovies.filter((m) => m && m.slug && !isBlocked(m.slug)).slice(0, 14);
+    const vis = rawMovies.filter((m) => m && m.slug && !isBlocked(m.slug)).slice(0, 36);
     if (!vis.length) return '';
     const seasonKey = String(sData.activeSeason || '').trim();
+    const isXmas = seasonKey === 'christmas';
     const meta = SEASONAL_META[seasonKey] || {};
     const apiGreeting = String(sData.greeting || '').trim();
     const greetingText = apiGreeting || (state.prefs.uiLang === 'en' ? (meta.enGreeting || 'Seasonal Picks') : (meta.viGreeting || 'Tuyển Tập Theo Mùa'));
     const sectionTitle = String(sData.railTitle || '').trim() || (state.prefs.uiLang === 'en' ? (meta.enTitle || 'Seasonal Recommendations') : (meta.viTitle || 'Đề Xuất Theo Mùa'));
-    return '<div class="seasonal-hdr">' +
-      '<div class="seasonal-hdr-left">' +
-        '<h3 class="section-title">' + esc(sectionTitle) + '</h3>' +
-        '<span class="seasonal-greeting-pill">' + svgIcon('sparkles', 16) + '<span>' + esc(greetingText) + '</span></span>' +
+    const expanded = Boolean(state.seasonalExpanded);
+    const toggleLabel = expanded ? tr('Thu gọn 1 hàng', 'Collapse to 1 row') : tr('Xem tất cả', 'View all');
+    const toggleBtn = '<button class="carousel-toggle-btn tv-focus" id="btnToggleSeasonalExpand" data-focus-key="seasonal:expand" tabindex="-1">' +
+      '<span>' + esc(toggleLabel) + '</span>' +
+    '</button>';
+    return '<div id="seasonalBanner" class="seasonal-banner' + (isXmas ? ' is-christmas' : '') + '">' +
+      (isXmas ? '<canvas class="christmas-snow-ledge-canvas" data-snow-target="seasonal" aria-hidden="true"></canvas>' : '') +
+      '<div class="seasonal-hdr">' +
+        '<div class="seasonal-hdr-left">' +
+          '<h3 class="section-title">' + esc(sectionTitle) + '</h3>' +
+          '<span class="seasonal-greeting-pill">' + svgIcon('sparkles', 16) + '<span>' + esc(greetingText) + '</span></span>' +
+        '</div>' +
+        renderCarouselCtrlsHtml('seasonal', expanded ? 0 : vis.length, toggleBtn) +
       '</div>' +
     '</div>' +
-    '<div class="rail">' + vis.map((m) => movieCardHtml(m, 'seasonal')).join('') + '</div>';
+    (expanded
+      ? '<div id="seasonalGrid" class="movie-grid">' + vis.map((m) => movieCardHtml(m, 'seasonal')).join('') + '</div>'
+      : '<div class="rail carousel-rail" data-carousel-rail="seasonal">' + vis.map((m) => movieCardHtml(m, 'seasonal')).join('') + '</div>');
   }
 
   async function fetchSeasonalTheme() {
-    const url = API_BASE + '/api/theme/seasonal';
+    const url = API_BASE + '/api/theme/seasonal?limit=36';
     try {
       let data = null;
       if (typeof fetch === 'function') {
@@ -547,6 +920,7 @@
       if (mount && state.tab === 'discover' && state.category === 'all' && !state.detailSlug) {
         mount.innerHTML = renderSeasonalSectionHtml();
       }
+      syncSeasonalEffects();
     } catch (e) {}
   }
 
@@ -1199,9 +1573,11 @@
         const bgFb = resolveImg(hero.poster_url) || '';
         const favActive = isFavorite(hero.slug);
         const ht = getDisplayTitles(hero);
-        html += '<div id="heroCard" class="hero-card">' +
+        const xmasHero = isChristmasSeasonalActive();
+        html += '<div id="heroCard" class="hero-card' + (xmasHero ? ' is-christmas' : '') + '">' +
           '<img class="hero-bg" decoding="async" src="' + esc(bg) + '" data-fallback="' + esc(bgFb) + '" alt="" />' +
           '<div class="hero-grad"></div>' +
+          (xmasHero ? '<canvas class="christmas-snow-ledge-canvas" data-snow-target="hero" aria-hidden="true"></canvas>' : '') +
           '<div class="hero-body">' +
             '<span class="hero-tag">' + tr('PHIM MỚI', 'NEW') + ' / ' + esc(hero.quality || 'HD') + ' / ' + esc(formatSubBadge(hero)) + '</span>' +
             '<h2 class="hero-title">' + esc(ht.primary || hero.name) + '</h2>' +
@@ -1224,7 +1600,7 @@
 
       const histSlice = state.history.filter(visibleLibraryItem).slice(0, 12);
       if (histSlice.length > 0) {
-        html += '<div class="section-hdr"><h3 class="section-title">' + tr('Tiếp tục xem', 'Continue Watching') + '</h3></div><div class="rail">';
+        html += '<div class="section-hdr"><h3 class="section-title">' + tr('Tiếp tục xem', 'Continue Watching') + '</h3>' + renderCarouselCtrlsHtml('hist', histSlice.length) + '</div><div class="rail carousel-rail" data-carousel-rail="hist">';
         for (let i = 0; i < histSlice.length; i++) {
           const h = histSlice[i];
           const pct = h.duration > 1 ? Math.min(100, Math.round((h.currentTime || 0) / h.duration * 100)) : 0;
@@ -1251,7 +1627,7 @@
         const prefix = rails[r][1];
         const vis = (rails[r][2] || []).filter((m) => !isBlocked(m.slug)).slice(0, 14);
         if (!vis.length) continue;
-        html += '<div class="section-hdr"><h3 class="section-title">' + title + '</h3></div><div class="rail">' + vis.map((m) => movieCardHtml(m, prefix)).join('') + '</div>';
+        html += '<div class="section-hdr"><h3 class="section-title">' + title + '</h3>' + renderCarouselCtrlsHtml(prefix, vis.length) + '</div><div class="rail carousel-rail" data-carousel-rail="' + prefix + '">' + vis.map((m) => movieCardHtml(m, prefix)).join('') + '</div>';
       }
 
       html += '<div class="section-hdr"><h3 class="section-title">Mới cập nhật</h3></div><div id="discoverGrid" class="movie-grid">' + visibleHero.map((m) => movieCardHtml(m, 'latest')).join('') + '</div>';
@@ -1605,7 +1981,7 @@
           '<div class="spec-kv"><span>Nền tảng</span><strong>' + (hasWebOS ? 'LG webOS TV' : 'Trình duyệt TV') + '</strong></div>' +
           '<div class="spec-kv"><span>Độ phân giải giao diện</span><strong>' + esc(tvRes) + '</strong></div>' +
           '<div class="spec-kv"><span>Trình phát HLS</span><strong>' + (window.Hls && window.Hls.isSupported() ? 'HLS.js + MSE' : 'Native Video HLS') + '</strong></div>' +
-          '<div class="spec-kv"><span>Phiên bản App</span><strong>ManiFlix v' + APP_VERSION + '</strong></div>' +
+          '<div class="spec-kv"><span>Phiên bản App</span><strong>ManiFlix v' + APP_VERSION + ' (Build ' + APP_BUILD + ')</strong></div>' +
         '</div>' +
         '<div class="glass-box">' +
           '<div style="font-weight:800;font-size:18px;margin-bottom:10px">Máy chủ phim.maniakov.bond</div>' +
@@ -1987,7 +2363,7 @@ async function confirmSecretMode() {
       '<div class="settings-section">' +
         '<div class="settings-label">Ứng dụng</div>' +
         '<div class="settings-card">' +
-          '<div class="s-row" style="cursor:default"><span>Phiên bản</span><span class="s-sub">v' + APP_VERSION + ' (' + TV_PKG_ID + ')</span></div>' +
+          '<div class="s-row" style="cursor:default"><span>Phiên bản</span><span class="s-sub">v' + APP_VERSION + ' (Build ' + APP_BUILD + ' · ' + TV_PKG_ID + ')</span></div>' +
           '<button class="s-row tv-focus" id="btnCheckTvUpdates" data-focus-key="set:update" tabindex="-1">' +
             '<div><div style="font-weight:700">Kiểm tra cập nhật</div><div class="s-sub">Kiểm tra phiên bản mới nhất cho Smart TV</div></div>' +
             '<span style="color:var(--accent);font-weight:700">Kiểm tra</span>' +
@@ -2114,6 +2490,9 @@ async function confirmSecretMode() {
       const found = aspects.find((a) => a[0] === aspectMode);
       return found ? found[1] : 'Gốc';
     }
+
+    document.body.classList.add('is-playing');
+    stopSeasonalParticles();
 
     root.innerHTML = '<div id="playerOverlay" class="player-overlay">' +
       '<div id="playerStage" class="player-stage">' +
@@ -2610,6 +2989,8 @@ async function confirmSecretMode() {
       video.removeAttribute('src');
       root.innerHTML = '';
       state.player = null;
+      document.body.classList.remove('is-playing');
+      syncSeasonalEffects();
       if (state.detailSlug) render();
       else focusByKey(state.lastFocusKey) || focusFirstInMain();
     }
@@ -3249,6 +3630,7 @@ async function confirmSecretMode() {
       mc.innerHTML = renderSettings();
     }
     bindDynamicEvents();
+    syncSeasonalEffects();
     if (!state.player && !document.getElementById('modalRoot').innerHTML) {
       focusByKey(state.lastFocusKey);
     }
@@ -3287,6 +3669,24 @@ async function confirmSecretMode() {
     };
     const mc = document.getElementById('mainContent');
     mc.onclick = (e) => {
+      const targetBtn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (targetBtn && targetBtn.dataset) {
+        if (targetBtn.dataset.carouselPrev) { stepCarouselRail(targetBtn.dataset.carouselPrev, -1); return; }
+        if (targetBtn.dataset.carouselNext) { stepCarouselRail(targetBtn.dataset.carouselNext, 1); return; }
+        if (targetBtn.id === 'btnToggleSeasonalExpand') {
+          state.seasonalExpanded = !state.seasonalExpanded;
+          state.lastFocusKey = 'seasonal:expand';
+          const mount = document.getElementById('seasonalMount');
+          if (mount) {
+            mount.innerHTML = renderSeasonalSectionHtml();
+            syncSeasonalEffects();
+            focusByKey('seasonal:expand');
+          } else {
+            render();
+          }
+          return;
+        }
+      }
       const slugBtn = e.target && e.target.closest ? e.target.closest('[data-slug]') : null;
       if (slugBtn) { openDetail(slugBtn.dataset.slug); return; }
       const openBtn = e.target && e.target.closest ? e.target.closest('[data-open-slug]') : null;
@@ -3458,6 +3858,8 @@ async function confirmSecretMode() {
       state.prefs.seasonalThemeEnabled = !(state.prefs.seasonalThemeEnabled !== false);
       savePrefs();
       applySeasonalBrandIcon();
+      syncSeasonalEffects();
+      if (isSeasonalEnabled() && !state.seasonalTheme) fetchSeasonalTheme();
       render();
       toast(state.prefs.seasonalThemeEnabled ? tr('Đã bật Chủ đề theo mùa', 'Seasonal Theme enabled') : tr('Đã tắt Chủ đề theo mùa', 'Seasonal Theme disabled'));
     };
@@ -3566,6 +3968,8 @@ async function confirmSecretMode() {
       });
       savePrefs();
       applySeasonalBrandIcon();
+      syncSeasonalEffects();
+      if (!state.seasonalTheme) fetchSeasonalTheme();
       toast('Đã đặt lại mặc định Editorial Noir');
       render();
     };
@@ -3842,16 +4246,19 @@ async function confirmSecretMode() {
     }
 
     // O(1) indexed navigation inside horizontal rows
-    const hRow = cur.closest('.rail, .chips-row, .kbd-row, .detail-actions, .player-btn-group, .swatch-row, .hero-actions, .hero-nav-row, .aspect-step-ctrls');
+    const hRow = cur.closest('.rail, .chips-row, .kbd-row, .detail-actions, .player-btn-group, .swatch-row, .hero-actions, .hero-nav-row, .aspect-step-ctrls, .carousel-ctrls');
     if (hRow && (dir === 'left' || dir === 'right')) {
       const rowItems = getFocusables(hRow);
       const idx = rowItems.indexOf(cur);
       if (idx !== -1) {
+        const isLoopCarousel = hRow.classList.contains('carousel-rail') && rowItems.length > 1;
         if (dir === 'left') {
           if (idx > 0) { focusElement(rowItems[idx - 1]); return; }
+          if (isLoopCarousel) { focusElement(rowItems[rowItems.length - 1]); return; }
           if (inMain) { jumpToActiveSidebar(); return; }
         } else if (dir === 'right') {
           if (idx + 1 < rowItems.length) { focusElement(rowItems[idx + 1]); return; }
+          if (isLoopCarousel) { focusElement(rowItems[0]); return; }
         }
       }
     }
@@ -4122,8 +4529,17 @@ async function confirmSecretMode() {
     } catch (e) {}
   }
 
+  window.addEventListener('resize', () => {
+    renderSeasonalSnowCaps();
+    resizeSeasonalParticles();
+  });
+  document.addEventListener('visibilitychange', () => {
+    syncSeasonalParticles();
+  });
+
   applyTheme();
   applySeasonalBrandIcon();
+  syncSeasonalEffects();
   if (!state.token) updateAccountUI();
   loadDiscover();
   fetchSeasonalTheme();

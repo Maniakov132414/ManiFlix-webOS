@@ -1243,27 +1243,80 @@ body:not(.dpad-mode) .movie-card.tv-focus:hover .poster-wrap {
   pointer-events: none;
 }
 
-/* Seasonal Greeting & Recommended Rail */
+/* Seasonal Greeting, Banner, Snow & Carousels */
+.seasonal-particles-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+}
+
+body.is-playing .seasonal-particles-canvas {
+  display: none !important;
+}
+
+.christmas-snow-ledge-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hero-card .christmas-snow-ledge-canvas {
+  height: 66px;
+}
+
+.seasonal-banner {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, rgba(255, 255, 255, 0.04) 100%);
+  padding: 18px 22px 14px;
+  margin: 22px 4px 12px;
+  contain: layout paint;
+}
+
+.seasonal-banner.is-christmas {
+  padding-top: 26px;
+  border-color: rgba(190, 228, 255, 0.34);
+  background: linear-gradient(135deg, rgba(16, 48, 38, 0.62) 0%, rgba(160, 32, 42, 0.36) 55%, rgba(18, 28, 48, 0.56) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.seasonal-banner .christmas-snow-ledge-canvas {
+  height: 48px;
+  z-index: 3;
+}
+
 .seasonal-hdr {
+  position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 22px 4px 12px;
+  margin: 0;
 }
 
 .seasonal-hdr-left {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+}
+
+.seasonal-hdr-left > * + * {
+  margin-left: 12px;
 }
 
 .seasonal-greeting-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -1276,6 +1329,45 @@ body:not(.dpad-mode) .movie-card.tv-focus:hover .poster-wrap {
 
 .seasonal-greeting-pill svg {
   color: var(--accent);
+  margin-right: 8px;
+}
+
+.carousel-ctrls {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.carousel-ctrls > * + * {
+  margin-left: 10px;
+}
+
+.carousel-arrow {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 2px solid var(--card-stroke);
+  background: var(--card-fill);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.carousel-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--card-stroke);
+  background: var(--card-fill);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .hidden {

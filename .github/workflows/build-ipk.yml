@@ -69,17 +69,17 @@ jobs:
           path: dist/ManiFlix-webOS.ipk
           retention-days: 30
 
-      - name: Publish Release v3.3.0
+      - name: Publish Release v3.3.1
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3.0
-          name: ManiFlix webOS TV v3.3.0
+          tag_name: v3.3.1
+          name: ManiFlix webOS TV v3.3.1
           body: |
-            ## ManiFlix LG webOS Smart TV (`v3.3.0`, Build 330)
-            - Cập nhật biểu tượng ứng dụng 3D mặc định mới (`icon.png`, `largeIcon.png`) và màn hình khởi động (`splash.png` 1920x1080).
-            - Hỗ trợ Chủ đề & Biểu tượng theo mùa đồng bộ từ máy chủ: đổi logo thanh bên tự động, hiển thị lời chúc lễ hội & hàng phim đề xuất theo mùa điều hướng mượt bằng D-Pad.
-            - Thêm tuỳ chọn bật/tắt Chủ đề theo mùa trong Cài đặt (lưu cục bộ, không làm chậm khởi động khi ngoại tuyến).
+            ## ManiFlix LG webOS Smart TV (`v3.3.1`, Build 331)
+            - Nâng cấp danh sách phim theo mùa lên tối đa 36 phim (`/api/theme/seasonal?limit=36`) với nút mở rộng `"Xem tất cả"` ↔ `"Thu gọn 1 hàng"`.
+            - Nâng cấp hàng phim theo mùa & các hàng phim đề xuất trên Trang chủ thành carousel 1 hàng lặp vô hạn (D-Pad Trái/Phải và nút `<` / `>` xoay vòng mượt từ thẻ cuối về thẻ đầu và ngược lại), giữ nguyên lưới phim Mới cập nhật.
+            - Thêm hiệu ứng tuyết phủ & nhũ băng thủy tinh trong suốt trên Hero Spotlight và Banner Theo Mùa khi bật chủ đề Giáng Sinh, cùng hiệu ứng hạt rơi nhẹ tự ẩn hoàn toàn khi đang phát video.
             - App ID: `bond.maniakov.maniflix` (1920x1080 webOS TV), cài đặt trực tiếp qua **webOS Dev Manager** với tệp `ManiFlix-webOS.ipk`.
           files: dist/ManiFlix-webOS.ipk
           overwrite_files: true
