@@ -69,17 +69,16 @@ jobs:
           path: dist/ManiFlix-webOS.ipk
           retention-days: 30
 
-      - name: Publish Release v3.3.1
+      - name: Publish Release v3.4.0
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3.1
-          name: ManiFlix webOS TV v3.3.1
+          tag_name: v3.4.0
+          name: ManiFlix webOS TV v3.4.0
           body: |
-            ## ManiFlix LG webOS Smart TV (`v3.3.1`, Build 331)
-            - Nâng cấp danh sách phim theo mùa lên tối đa 36 phim (`/api/theme/seasonal?limit=36`) với nút mở rộng `"Xem tất cả"` ↔ `"Thu gọn 1 hàng"`.
-            - Nâng cấp hàng phim theo mùa & các hàng phim đề xuất trên Trang chủ thành carousel 1 hàng lặp vô hạn (D-Pad Trái/Phải và nút `<` / `>` xoay vòng mượt từ thẻ cuối về thẻ đầu và ngược lại), giữ nguyên lưới phim Mới cập nhật.
-            - Thêm hiệu ứng tuyết phủ & nhũ băng thủy tinh trong suốt trên Hero Spotlight và Banner Theo Mùa khi bật chủ đề Giáng Sinh, cùng hiệu ứng hạt rơi nhẹ tự ẩn hoàn toàn khi đang phát video.
+            ## ManiFlix LG webOS Smart TV (`v3.4.0`, Build 340)
+            - Tối ưu tải chi tiết phim nhanh: thêm bộ bảo vệ timeout 16s, hiển thị ngay danh sách tập không cần chờ dữ liệu phụ, và bổ sung nút Thử lại điều khiển bằng D-Pad khi mất kết nối.
+            - Ra mắt mục Phim Sắp Tới (Sắp chiếu) trên Trang chủ và thanh điều hướng bên với 3 tab trạng thái (Sắp chiếu, Chờ cập nhật, Vừa có bản xem), bộ lọc thể loại và hộp thoại chi tiết hỗ trợ Xem Phim Ngay.
             - App ID: `bond.maniakov.maniflix` (1920x1080 webOS TV), cài đặt trực tiếp qua **webOS Dev Manager** với tệp `ManiFlix-webOS.ipk`.
           files: dist/ManiFlix-webOS.ipk
           overwrite_files: true
