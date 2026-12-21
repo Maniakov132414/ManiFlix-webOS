@@ -2852,6 +2852,12 @@ async function confirmSecretMode() {
           '<div id="scrubFill" class="player-scrubber-fill" style="width:0%"></div>' +
           '<div id="scrubMarkers"></div>' +
         '</div>' +
+        '<div id="tvCaptionTools" style="display:none;justify-content:flex-end;align-items:center;gap:10px;margin:8px 0">' +
+          '<span id="tvCaptionTime" aria-live="polite"></span>' +
+          '<button class="tb-btn tv-focus" data-focus-key="player:earlier" tabindex="-1">−0.5 s</button>' +
+          '<button class="tb-btn tv-focus" data-focus-key="player:zero" tabindex="-1">' + tr('Đặt lại','Reset') + '</button>' +
+          '<button class="tb-btn tv-focus" data-focus-key="player:later" tabindex="-1">+0.5 s</button>' +
+        '</div>' +
         '<div class="player-btn-row">' +
           '<div class="player-btn-group">' +
             '<button class="tb-btn tv-focus" id="btnPlayPause" data-focus-key="player:play" tabindex="-1">' + svgIcon('pause', 18) + '<span>Tạm dừng</span></button>' +
@@ -2881,6 +2887,53 @@ async function confirmSecretMode() {
     const drawer = document.getElementById('playerDrawer');
     const aspectModal = document.getElementById('playerAspectModal');
     const osd = document.getElementById('seekOsd');
+
+    function captionTiming(video) {
+        const originals = new WeakMap(), seen = new WeakMap();
+        let delay = 0;
+        function refresh(force) {
+            if (!video.textTracks || (!delay && !force)) return;
+            for (const track of Array.from(video.textTracks)) {
+                if (!['captions','subtitles'].includes(track.kind) || !track.cues) continue;
+                const cues = track.cues, previous = seen.get(track);
+                if (!force && previous && previous.size === cues.length &&
+                    previous.first === cues[0] && previous.last === cues[cues.length-1] && previous.delay === delay) continue;
+                // The live cue list can re-sort while editing a cue. Snapshot it first.
+                for (const cue of Array.from(cues)) {
+                    if (!originals.has(cue)) originals.set(cue,[cue.startTime,cue.endTime]);
+                    const [start, end] = originals.get(cue);
+                    const a = Math.max(0,start + delay), b = Math.max(a + .001,end + delay);
+                    try {
+                        if (a >= cue.endTime) { cue.endTime = b; cue.startTime = a; }
+                        else { cue.startTime = a; cue.endTime = b; }
+                    } catch (_) {}
+                }
+                seen.set(track,{size:cues.length,first:cues[0],last:cues[cues.length-1],delay});
+            }
+        }
+        video.addEventListener('timeupdate',()=>refresh(false));
+        video.addEventListener('seeked',()=>refresh(true));
+        return {
+            setOffset(value) {
+                delay = Math.round(Math.min(10,Math.max(-10,Number(value)||0))*10)/10;
+                refresh(true);
+            },
+            getOffset:()=>delay,
+            refresh:()=>refresh(false)
+        };
+    }
+    const timing = captionTiming(video);
+    const tools = document.getElementById('tvCaptionTools');
+    function adjustCaption(step) {
+      timing.setOffset(step===0 ? 0 : timing.getOffset()+step);
+      const seconds=timing.getOffset();
+      document.getElementById('tvCaptionTime').textContent =
+        tr('Độ trễ phụ đề ','Subtitle delay ') + (seconds>0 ? '+' : '') + seconds.toFixed(1)+' s';
+    }
+    adjustCaption(0);
+    tools.querySelectorAll('button').forEach((button,i)=>{
+      button.onclick=()=>{adjustCaption([-.5,0,.5][i]);showHud(true)};
+    });
 
     function applyTvSubStyleAndCues() {
       const sc = Math.max(60, Math.min(200, Number(state.prefs.subScale) || 100));
@@ -3071,27 +3124,16 @@ async function confirmSecretMode() {
       }
     }
 
-    function hasEngSubTrack(tracksList) {
-      const list = Array.isArray(tracksList) ? tracksList : [];
-      if (!list.length) return false;
-      if (list.some((t) => /\b(en|eng|english)\b/i.test(String((t && (t.lang || t.language)) || '') + ' ' + String((t && (t.name || t.label)) || '')))) {
-        return true;
-      }
-      const allClassifiedNonEn = list.every((t) => {
-        const combined = String((t && (t.lang || t.language)) || '') + ' ' + String((t && (t.name || t.label)) || '');
-        return /\b(vi|vie|viet|zh|chi|zho|ja|jpn|ko|kor|th|tha|fr|fre|es|spa|de|ger|ru|rus|id|ind|ms|may)\b|tiếng\s*việt|tieng\s*viet/i.test(combined);
-      });
-      if (allClassifiedNonEn) return false;
-      if (movie && Array.isArray(movie.sub_langs) && movie.sub_langs.some((s) => /^en/i.test(String(s || '')))) {
-        return true;
-      }
-      return false;
+    function hasSubtitleTrack(list) {
+      return Array.isArray(list) && list.length > 0;
     }
 
     function updateSubButtonVisibility(tracksList) {
       const btnSub = document.getElementById('btnPlayerSub');
       if (!btnSub) return false;
-      const show = hasEngSubTrack(tracksList);
+      const show = hasSubtitleTrack(tracksList);
+      tools.style.display = show ? 'flex' : 'none';
+      timing.refresh();
       btnSub.classList.toggle('hidden', !show);
       btnSub.style.display = show ? 'inline-flex' : 'none';
       if (!show && document.activeElement === btnSub) {
@@ -3447,7 +3489,7 @@ async function confirmSecretMode() {
     document.getElementById('btnPlayerSub').onclick = () => {
       if (!hls) {
         const nTracks = getNativeVideoSubTracks();
-        if (!hasEngSubTrack(nTracks)) return;
+        if (!hasSubtitleTrack(nTracks)) return;
         const curIdx = nTracks.findIndex((x) => x.tt.mode === 'showing');
         let nextIdx = curIdx + 1;
         if (nextIdx >= nTracks.length) nextIdx = -1;
@@ -3458,7 +3500,7 @@ async function confirmSecretMode() {
         return;
       }
       const tracks = hls.subtitleTracks || [];
-      if (!hasEngSubTrack(tracks)) return;
+      if (!hasSubtitleTrack(tracks)) return;
       let nextIdx = hls.subtitleTrack + 1;
       if (nextIdx >= tracks.length) nextIdx = -1;
       hls.subtitleTrack = nextIdx;
