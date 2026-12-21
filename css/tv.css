@@ -1551,3 +1551,18 @@ body.is-playing .seasonal-particles-canvas {
 .hidden {
   display: none !important;
 }
+
+@media (max-height: 850px) {
+  .tv-sidebar { padding: 14px 16px; }
+  .tv-brand { padding-bottom: 12px; margin-bottom: 10px; }
+  .nav-item { padding: 10px 16px; margin-bottom: 5px; }
+  .sidebar-footer { padding-top: 8px; }
+  .sidebar-user-card { padding: 10px 14px; }
+  .detail-poster-wrap { width: 25vh; padding-top: 37.5vh; margin-bottom: 12px; }
+  .detail-origin { margin-bottom: 12px; }
+  .detail-back { margin-bottom: 10px; }
+}
+@media (max-width: 1366px) {
+  .detail-layout { grid-template-columns: 350px minmax(0, 1fr); grid-gap: 22px; }
+  .tv-sidebar { width: 240px; margin-right: 20px; }
+}
