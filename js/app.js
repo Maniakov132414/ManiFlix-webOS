@@ -29,8 +29,8 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.5.0';
-  const APP_BUILD = 350;
+  const APP_VERSION = '3.6.0';
+  const APP_BUILD = 366;
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
