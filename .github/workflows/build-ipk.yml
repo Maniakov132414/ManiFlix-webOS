@@ -2,7 +2,7 @@ name: Build & Release ManiFlix webOS (.ipk)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, preview/track-visual ]
   workflow_dispatch:
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
           assert 'debian-binary' in members and 'control.tar.gz' in members and 'data.tar.gz' in members
           with tarfile.open(fileobj=io.BytesIO(members['data.tar.gz']), mode='r:gz') as tf:
               names = tf.getnames()
-          for req in ['appinfo.json', 'index.html', 'icon.png', 'largeIcon.png', 'splash.png', 'assets/hls.min.js', 'css/tv.css', 'js/app.js']:
+          for req in ['appinfo.json', 'index.html', 'icon.png', 'largeIcon.png', 'splash.png', 'assets/hls.min.js', 'css/tv.css', 'js/app.js', 'js/Music.html']:
               assert any(n.endswith('/' + req) or n == req for n in names), f'Missing {req} in {names}'
           print('IPK_VERIFY_OK', len(data), len(names))
           "

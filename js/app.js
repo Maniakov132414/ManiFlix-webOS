@@ -29,8 +29,8 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.4.0';
-  const APP_BUILD = 340;
+  const APP_VERSION = '3.5.0';
+  const APP_BUILD = 350;
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -4367,7 +4367,32 @@ async function confirmSecretMode() {
     if (btnCheckUpd) btnCheckUpd.onclick = () => checkTvForUpdates(true);
   }
 
+  let musicFrame = null;
+  function openMusicTab() {
+    if (musicFrame) return;
+    if (state.player) state.player.close();
+    const frame = document.createElement('iframe');
+    musicFrame = frame;
+    frame.title = 'Nhạc';
+    frame.allow = 'autoplay; fullscreen';
+    frame.style.cssText = 'position:fixed;inset:0;left:0;top:0;width:100vw;height:100vh;border:0;z-index:2147483646;background:#0b0b10';
+    frame.onload = () => { if (frame === musicFrame) frame.contentWindow.focus(); };
+    frame.src = 'js/Music.html?ui=' + (state.prefs.uiLang === 'en' ? 'en' : 'vi');
+    document.body.appendChild(frame);
+    frame.focus();
+  }
+  function closeMusicTab() {
+    if (!musicFrame) return;
+    musicFrame.remove();
+    musicFrame = null;
+    focusElement(document.querySelector('[data-tab="music"]'));
+  }
+  window.addEventListener('message', e => {
+    if (musicFrame && e.source === musicFrame.contentWindow && e.data && e.data.mfMusicBack === true) closeMusicTab();
+  });
   function switchTab(tab) {
+    if (tab === 'music') return openMusicTab();
+    if (musicFrame) closeMusicTab();
     if (tab === 'secret' && !secretEnabled) return;
     if (state.player) state.player.close();
     const modal = document.getElementById('modalRoot');
@@ -4390,6 +4415,7 @@ async function confirmSecretMode() {
   }
 
   function navigateBack() {
+    if (musicFrame) return closeMusicTab();
     const modal = document.getElementById('modalRoot');
     if (modal && modal.innerHTML.trim() !== '') {
       const updBd = document.getElementById('tvUpdateBackdrop');
