@@ -915,7 +915,9 @@ nav button[aria-pressed=true],nav button[aria-pressed=true]:hover{color:white!im
 <div id="songMenu" hidden role="group" aria-label="Tùy chọn bài hát"></div>
 <div id="musicToast" hidden role="status"></div>
 <div class="page">
-<header><h2>Nghe nhạc</h2>
+<header class="music-top">
+<button id="returnTV" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Quay lại</span></button>
+<h2>Nghe nhạc</h2>
 <form role="search"><span data-icon="search"></span><input id="query" maxlength="2048" type="search" aria-label="Tên bài, nghệ sĩ hoặc link YouTube" placeholder="Tên bài, nghệ sĩ hoặc link YouTube" autocomplete="off"><button aria-label="Tìm kiếm" data-icon="arrow"></button></form>
 </header>
 <main>
@@ -971,7 +973,7 @@ function startManiFlixMusic(root) {
   const labels={
     'Thu nhỏ':'Minimize','Tùy chọn':'Options','Dừng phát':'Stop playback','Mở trình phát':'Open player','Đang phát':'Now playing','Âm lượng':'Volume',
     'Đóng':'Close','Xem MV':'Watch video','Dán liên kết YouTube':'Paste a YouTube link','Apple Music Việt Nam':'Apple Music Vietnam',
-    'Nghe nhạc':'Music',
+    'Nghe nhạc':'Music','Quay lại':'Back',
     'Tên bài, nghệ sĩ hoặc link YouTube':'Song, artist or YouTube URL',
     'Tìm kiếm':'Search',
     'Thư viện':'Library',
@@ -4697,6 +4699,10 @@ function tailTransition(a,b,earliest){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSession()});
   window.mfSuspend=()=>{saveSession();clock.pause();ytPlayer?.pauseVideo?.()};
   window.mfBack=()=>{
+    if(!languages.hidden){closeLanguages();translateButton.focus();return true}
+    if(!menu.hidden){hideSources();$('#fullMore').focus();return true}
+    if(!optionsBox.hidden){menuAnchor?.focus({preventScroll:true});hideMenu();return true}
+    if(!pop.hidden){anchor?.focus({preventScroll:true});closeQueue();return true}
     if(!dialog.open)return false;
     minimize();return true;
   };
@@ -4744,8 +4750,7 @@ openMusic();
   const previous=()=> {
     if(player.classList.contains('cinema')) return window.mfExitCinema();
     if(window.mfBack())return;
-    window.mfSuspend();
-    parent.postMessage({mfMusicBack:true},'*');
+    try { window.mfSuspend() } finally { parent.postMessage({mfMusicBack:true},'*') }
   };
   function focusable(container){
     return Array.from(container.querySelectorAll('button:enabled,input:enabled,[tabindex="0"]'))
@@ -4757,21 +4762,56 @@ openMusic();
     b.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   const style=document.createElement('style');
-  style.textContent='button:focus,input:focus,[tabindex]:focus{outline:4px solid #fff!important;outline-offset:3px!important} .track:focus-within{background:#ffffff24}';
+  style.textContent=`
+    .music-top{position:sticky;top:0;z-index:5;background:#0b0b10;padding:16px 0;margin-top:-16px;gap:22px}
+    .music-top h2{margin-right:auto}
+    .music-top form{min-width:0;height:50px;padding-right:5px}
+    .music-top form button{width:40px;height:40px;border-radius:10px}
+    #returnTV{display:flex;align-items:center;gap:9px;padding:0 18px;height:46px;flex:none;font-weight:700;border-radius:14px;border:1px solid #ffffff30;background:#1c1d23}
+    #returnTV:focus,#returnTV:hover{background:#f6f6f8;color:#13131a}
+    button:focus,input:focus,[tabindex]:focus{outline:3px solid #fff;outline-offset:3px}
+    .music-top form:focus-within{box-shadow:0 0 0 2px var(--a)}
+    .music-top #query:focus{outline:0}
+    .music-top form button:focus,nav button:focus,.track button:focus{outline-offset:-3px}
+    nav button:focus{border-color:white}
+    .track:focus-within{background:#ffffff24}
+    .track,.page main button,.page main input{scroll-margin-top:94px;scroll-margin-bottom:108px}
+    @media(max-width:768px){
+      .music-top{gap:12px;margin-top:-12px;padding:12px 0}
+      .track,.page main button,.page main input{scroll-margin-top:154px}
+    }
+    @media(min-width:1500px){
+      #returnTV,.music-top input[type=search],.page nav button,.page .track .copy strong{font-size:18px}
+      .page nav button{padding:12px 22px}
+      .page .track{padding:11px 8px}
+    }
+  `;
   root.append(style);
-  focus(focusable(root)[0]);
+  const back=root.getElementById('returnTV'), query=root.getElementById('query');
+  back.onclick=previous;
+  focus(back);
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented)return;
     const key=e.key,code=e.keyCode,active=root.activeElement;
-    if([461,10009,27].includes(code)||key==='BrowserBack'||(key==='Backspace'&&active?.tagName!=='INPUT')){
+    if([461,10009,27].includes(code)||['Escape','BrowserBack','GoBack','Back'].includes(key)||
+       (key==='Backspace'&&!(active?.tagName==='INPUT'&&active.type==='search'))){
       e.preventDefault();previous();return;
     }
     if([415,19,10252,179].includes(code)){e.preventDefault();root.getElementById('songPlay').click();return}
     if([417,412,176,177].includes(code)){e.preventDefault();root.getElementById([417,176].includes(code)?'next':'previous').click();return}
     const axis=key==='ArrowLeft'||key==='ArrowRight'?'x':key==='ArrowUp'||key==='ArrowDown'?'y':'';
-    if(!axis||(axis==='x'&&active?.tagName==='INPUT'))return;
+    if(!axis)return;
+    if(active===back&&key==='ArrowRight'){e.preventDefault();return focus(query)}
+    if(active===query&&axis==='x'){
+      if(query.selectionStart!==query.selectionEnd)return;
+      if(key==='ArrowLeft'&&query.selectionStart===0){e.preventDefault();return focus(back)}
+      if(key==='ArrowRight'&&query.selectionEnd===query.value.length){e.preventDefault();return focus(query.form.querySelector('button'))}
+      return;
+    }
+    if(axis==='x'&&active?.tagName==='INPUT')return;
     e.preventDefault();
-    const items=focusable(root.querySelector('dialog[open]:not(#lyrics)')||(player.open?player:root));
+    const overlay=root.querySelector('dialog[open]:not(#lyrics),#songMenu:not([hidden]),#queueBox:not([hidden]),#sourceMenu:not([hidden]),#translationMenu:not([hidden])');
+    const items=focusable(overlay||(player.open?player:root));
     if(!items.includes(active))return focus(items[0]);
     if(player.open&&key==='ArrowUp'&&active.closest('.song-options')&&root.getElementById('cinemaToggle').offsetWidth)
       return focus(root.getElementById('cinemaToggle'));

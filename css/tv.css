@@ -207,7 +207,6 @@ body:not(.dpad-mode) .tv-focus:hover {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-color: var(--accent) !important;
-  transform: translate3d(0, 0, 0) scale(1.04);
   z-index: 20;
 }
 
@@ -220,6 +219,7 @@ body.ultra-smooth .skip-floating {
 .movie-card.tv-focus:focus,
 .movie-card.tv-focus.is-focused,
 body:not(.dpad-mode) .movie-card.tv-focus:hover {
+  transform: scale(1.04);
   outline: none;
 }
 

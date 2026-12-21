@@ -29,8 +29,8 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.6.0';
-  const APP_BUILD = 366;
+  const APP_VERSION = '3.6.1';
+  const APP_BUILD = 367;
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -4448,6 +4448,7 @@ async function confirmSecretMode() {
     frame.style.cssText = 'position:fixed;inset:0;left:0;top:0;width:100vw;height:100vh;border:0;z-index:2147483646;background:#0b0b10';
     frame.onload = () => { if (frame === musicFrame) frame.contentWindow.focus(); };
     frame.src = 'js/Music.html?ui=' + (state.prefs.uiLang === 'en' ? 'en' : 'vi');
+    document.getElementById('appShell').inert = true;
     document.body.appendChild(frame);
     frame.focus();
   }
@@ -4455,7 +4456,8 @@ async function confirmSecretMode() {
     if (!musicFrame) return;
     musicFrame.remove();
     musicFrame = null;
-    focusElement(document.querySelector('[data-tab="music"]'));
+    document.getElementById('appShell').inert = false;
+    focusElement(document.querySelector('#sidebar .nav-item.active') || document.querySelector('[data-tab="discover"]'));
   }
   window.addEventListener('message', e => {
     if (musicFrame && e.source === musicFrame.contentWindow && e.data && e.data.mfMusicBack === true) closeMusicTab();

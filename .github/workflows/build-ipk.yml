@@ -69,22 +69,22 @@ jobs:
           path: dist/ManiFlix-webOS.ipk
           retention-days: 30
 
-      - name: Check whether 3.6.0 is already published
+      - name: Check whether 3.6.1 is already published
         if: github.ref_name == 'main'
         id: published
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[] | select(.tagName == "v3.6.0") | .tagName')
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[] | select(.tagName == "v3.6.1") | .tagName')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Publish Release v3.6.0
+      - name: Publish Release v3.6.1
         if: github.ref_name == 'main' && steps.published.outputs.tag == ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.6.0
-          name: ManiFlix webOS TV v3.6.0
+          tag_name: v3.6.1
+          name: ManiFlix webOS TV v3.6.1
           body: |
             Dùng điều khiển TV để chỉnh độ trễ phụ đề rời. Cập nhật trình phát nhạc, lời đồng bộ và AutoMix.
           files: dist/ManiFlix-webOS.ipk
