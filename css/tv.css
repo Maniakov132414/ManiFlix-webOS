@@ -616,13 +616,47 @@ body:not(.dpad-mode) .movie-card.tv-focus:hover .poster-wrap {
   margin-bottom: 18px;
 }
 
-.detail-actions {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 16px;
+.detail-layout > div {
+  min-width: 0;
 }
-.detail-actions .btn-accent {
-  flex: 1;
+.detail-layout #btnDetailPlay,
+.detail-actions .btn-glass {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 8px;
+  min-height: 48px;
+}
+.detail-layout #btnDetailPlay {
+  width: calc(100% - 28px);
+  margin: 0 14px 12px;
+  min-height: 54px;
+}
+.detail-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr .85fr;
+  grid-gap: 12px;
+  margin: 0 10px 16px;
+}
+.detail-layout #btnDetailPlay span,
+.detail-actions span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.detail-layout #btnDetailPlay svg,
+.detail-actions svg {
+  flex-shrink: 0;
+}
+.detail-layout > div:first-child > .chips-row {
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0;
+}
+.detail-layout > div:first-child > .chips-row .chip {
+  padding: 6px 12px;
+  margin: 4px;
+  cursor: default;
 }
 
 .glass-box {

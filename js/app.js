@@ -1417,6 +1417,34 @@
       .replace(/\s+/g, '[\\s:\\-–—•|·]+');
   }
 
+  function franchiseForDetail(list, slug) {
+    const items = sortFranchiseList(Array.isArray(list) ? list.filter(s => s && s.slug) : []);
+    const current = items.find(s => s.slug === slug);
+    if (!current) return items;
+    // Match on source titles. The API may infer a season from an unrelated title's trailing number.
+    const explicit = s => /(?:^|[\s:(-])(?:season|phần|mùa|ss|s)\s*\d+\b/i.test(
+      [s.originName, s.en_name, s.fullTitle, s.vi_name].join(' '));
+    const season = Number(current.seasonNumber);
+    const year = Number(current.year);
+    const seen = new Set();
+    const identity = s => {
+      const title = String(s.originName || s.en_name || '').trim().toLowerCase();
+      return title && s.year ? [title, s.year, s.seasonNumber, s.movieNumber, s.episodeCount, !!s.isLiveAction, !!s.isRecap].join('|') : s.slug;
+    };
+    return items.filter(s => {
+      const num = Number(s.seasonNumber);
+      if (s !== current && !s.movieNumber && !s.isRecap && !s.isLiveAction && !explicit(s) && explicit(current)) {
+        if (!num && season === 1 && s.year && year && Number(s.year) !== year) return false;
+        if (num && season && s.year && year && (Number(s.year) - year) * (num - season) < 0) return false;
+      }
+      const key = identity(s);
+      if (s !== current && key === identity(current)) return false;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   function sortFranchiseList(rawList) {
     const arr = Array.isArray(rawList) ? rawList.slice() : [];
     const hasSort = arr.some((x) => x && typeof x.sortIndex === 'number');
@@ -1984,7 +2012,7 @@
     // Fire secondary requests without blocking immediate episode rendering
     api('/api/franchise?slug=' + encodeURIComponent(slug), { timeoutMs: 12000 }).then((fr) => {
       if (state.detailReqSeq !== reqId || state.detailSlug !== slug || !fr) return;
-      state.detailFranchise = sortFranchiseList(fr.seasons || []);
+      state.detailFranchise = franchiseForDetail(fr.seasons, slug);
       const curMovie = state.detailData && state.detailData.movie;
       state.detailFranchiseMeta = {
         baseTitle: cleanFranchiseTitle(fr.baseTitle || ''),
@@ -2083,8 +2111,8 @@
       '<div class="detail-poster-wrap"><img src="' + esc(poster) + '" data-fallback="' + esc(posterFb) + '" alt="" /></div>' +
       '<h2 class="detail-title">' + esc(dt.primary || m.name) + '</h2>' +
       (detailSubParts.length ? '<div class="detail-origin">' + esc(detailSubParts.join(' / ')) + '</div>' : '') +
-      '<div class="detail-actions">' +
         '<button class="btn-accent tv-focus" id="btnDetailPlay" data-focus-key="detail:play" tabindex="-1">' + svgIcon('play', 18) + '<span>' + (hist ? 'Xem tiếp: ' + esc(hist.episodeName || 'Tập 1') : 'Xem ngay') + '</span></button>' +
+      '<div class="detail-actions">' +
         '<button class="btn-glass tv-focus" id="btnDetailFav" data-focus-key="detail:fav" tabindex="-1">' + svgIcon(isFavorite(m.slug) ? 'check' : 'bookmark', 18) + '<span>' + (isFavorite(m.slug) ? 'Đã lưu' : 'Lưu') + '</span></button>' +
         '<button class="btn-glass tv-focus" id="btnDetailLike" data-focus-key="detail:like" tabindex="-1"><span>' + ((state.detailCommunity && state.detailCommunity.userLiked) ? 'Đã thích' : 'Thích') + ' (' + ((state.detailCommunity && state.detailCommunity.likes) || 0) + ')</span></button>' +
         '<button class="btn-glass tv-focus" id="btnDetailBlock" data-focus-key="detail:block" tabindex="-1">' + svgIcon('eyeOff', 18) + '<span>Ẩn</span></button>' +
