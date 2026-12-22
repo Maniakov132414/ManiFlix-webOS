@@ -29,8 +29,8 @@
   const API_BASE = 'https://phim.maniakov.bond';
   const CF_DOWN = 'https://speed.cloudflare.com/__down';
   const CF_UP = 'https://speed.cloudflare.com/__up';
-  const APP_VERSION = '3.6.1';
-  const APP_BUILD = 367;
+  const APP_VERSION = '3.6.4';
+  const APP_BUILD = 370;
   const IS_TIZEN_TV = Boolean(window.tizen || window.webapis || /tizen/i.test(navigator.userAgent || ''));
   const TV_PKG_ID = IS_TIZEN_TV ? 'ManiFlixTV.ManiFlix' : 'bond.maniakov.maniflix';
   const TV_VERSION_ENDPOINT = IS_TIZEN_TV ? '/api/tizen/version' : '/api/webos/version';
@@ -1554,7 +1554,15 @@
       state.prefs.defaultSubLang = lang;
       state.prefs.langOnboarded = true;
       savePrefs();
+      if (isOnboarding) {
+        document.removeEventListener('keydown', chooseWithRemote, true);
+        document.removeEventListener('focusin', holdFocus, true);
+      }
       root.innerHTML = '';
+      if (isOnboarding) {
+        startTvHome();
+        return;
+      }
       render();
       focusByKey('hero:play') || focusFirstInMain();
     };
@@ -1562,7 +1570,37 @@
     document.getElementById('btnTvLangEn').onclick = () => choose('en');
     const cl = document.getElementById('btnCloseTvLang');
     if (cl) cl.onclick = () => { root.innerHTML = ''; focusByKey(state.lastFocusKey) || focusFirstInMain(); };
-    focusByKey(selUi === 'en' ? 'tvlang:en' : 'tvlang:vi');
+    document.body.classList.add('dpad-mode');
+    const dialog = document.getElementById('tvLangBackdrop');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const vi = document.getElementById('btnTvLangVi');
+    const en = document.getElementById('btnTvLangEn');
+    let selected = selUi === 'en' ? en : vi;
+    vi.onfocus = () => { selected = vi; };
+    en.onfocus = () => { selected = en; };
+    selected.focus();
+    if (!isOnboarding) return;
+
+    function holdFocus(event) {
+      if (!dialog.contains(event.target)) selected.focus();
+    }
+    function chooseWithRemote(event) {
+      const key = event.keyCode || event.which;
+      if (key === 37 || key === 38 || key === 21 || key === 19) vi.focus();
+      else if (key === 39 || key === 40 || key === 22 || key === 20) en.focus();
+      else if (key === 9) (selected === vi ? en : vi).focus();
+      else if (key === 13 || key === 23 || key === 66 || key === 32) {
+        if (!event.repeat) selected.click();
+      } else if (key === 27 || key === 461 || key === 10009 || key === 8) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    document.addEventListener('keydown', chooseWithRemote, true);
+    document.addEventListener('focusin', holdFocus, true);
   }
 
   function movieCardHtml(m, focusPrefix) {
@@ -4487,6 +4525,7 @@ async function confirmSecretMode() {
   }
 
   function navigateBack() {
+    if (!state.prefs.langOnboarded) return;
     if (musicFrame) return closeMusicTab();
     const modal = document.getElementById('modalRoot');
     if (modal && modal.innerHTML.trim() !== '') {
@@ -4979,13 +5018,14 @@ async function confirmSecretMode() {
   applySeasonalBrandIcon();
   syncSeasonalEffects();
   if (!state.token) updateAccountUI();
-  loadDiscover();
-  loadUpcoming(false);
-  fetchSeasonalTheme();
-  setTimeout(() => { checkTvAnnouncement(); }, 1200);
-  if (!state.prefs.langOnboarded) {
-    setTimeout(() => openTvLanguageModal(true), 200);
-  } else {
+  // Wait for a choice before any page or update can take remote focus.
+  function startTvHome() {
+    loadDiscover();
+    loadUpcoming(false);
+    fetchSeasonalTheme();
+    setTimeout(() => { checkTvAnnouncement(); }, 1200);
     setTimeout(() => checkTvForUpdates(false), 1800);
   }
+  if (state.prefs.langOnboarded) startTvHome();
+  else openTvLanguageModal(true);
 })();
